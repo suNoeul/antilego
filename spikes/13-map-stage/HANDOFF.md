@@ -13,6 +13,9 @@
 - **구간 3 (커밋됨)**: 짙은 음영(`relief: 'bold'`)과 고도 색(`tint: true`, `color-relief`, 전용 DEM 소스 `tint`, `TINT_STOPS` 라이트·다크, `tintStops()`), 무대의 "고도 색" 버튼과 범례.
   검사 `lab.unit.mjs` 32건, `lab.browser.mjs` 45건, `lab.terrain.mjs` 16건.
   **함정**: 이미 타일을 받은 raster-dem 소스에 `addLayer`·`setLayoutProperty`를 하면 MapLibre가 그 소스를 다시 읽고 타일이 `reloading`에 머문다(`map.loaded()`가 끝내 false). 그래서 색 레이어는 켤 때 새 소스를 만든다.
+- **구간 4 (커밋됨)**: 하늘·안개(`sky: true`, `SKY` 라이트·다크), 무대에서만 최대 기울기 78°(`map.setMaxPitch`, 닫을 때 원래 값), 시작 기울기 60°, 방향 돌리기 버튼, "처음 구도".
+  검사 `lab.unit.mjs` 36건, `lab.browser.mjs` 49건, `lab.terrain.mjs` 18건.
+- **아직 없는 것**: `spikes/13-map-stage/shots/`는 비어 있다(탐색 스크린샷은 임시 폴더에만 있었다). 다크 테마의 무대는 눈으로 한 번 봤고(누가복음 10장, 좋았다) 스크린샷은 남기지 않았다.
 - **Mapterhorn 조사 (끝남)**: RESULT.md의 "조사" 절에 모두 적었다. 다시 조사할 필요 없다.
 - **기준선**: 손대기 전 기본 검사는 3,258건 통과(exit 0). `--terrain`은 comparison 44/44, browser 33/33, context-browser 53/54로 **원래부터 1건 실패**한다
   ("mobile: Ps.23 시대 불특정이면 생략"). 남의 파일이라 고치지 않는다. 최종 보고에 적는다.
@@ -30,13 +33,6 @@
 
 ## 남은 일 (이 순서로, 구간마다 전체 검사 뒤 커밋)
 
-### 구간 4 — 하늘과 지평선, 더 큰 기울기
-- 보기(look)에 `sky: false`를 더하는 방식으로 잇는다(`DEFAULT_LOOK`, `lookOf`, `setLook`, `theme()`). 최대 기울기는 보기가 아니라 무대가 `map.setMaxPitch()`로 올리고 닫을 때 `MAX_PITCH`(55)로 되돌린다.
-- `map.setMaxPitch(78)`(85는 너무 눕고 하늘이 많다). 닫을 때 55로 되돌린다. 안개는 기울기 60° 이상에서만 보인다.
-- 탐색한 하늘(라이트): `sky-color #c9dbe4, horizon-color #f1ece0, fog-color #f3eee3, fog-ground-blend .55, horizon-fog-blend .7, sky-horizon-blend .8, atmosphere-blend 0`.
-  `map.setSky(undefined)`로 끈다.
-- 무대 시작 기울기를 60° 근처로 올리고, 방향 돌리기 버튼을 넣는다.
-
 ### 구간 5 — 광역 장면의 구 표시
 - `map.setProjection({ type: 'globe' })`. 광역 장면(사도행전 27장처럼 경도 폭이 큰 장)에서만 "구 보기" 버튼을 보인다.
 - 구에서는 3D 지형을 끄는 편이 낫다("terrain is not fully supported on vertical perspective projection" 경고, 안개 미지원). 광역에서는 3D 높이가 어차피 안 보인다.
@@ -47,6 +43,10 @@
 - 시간이 모자라면: 구 표시는 시험만 하고 "기본으로 쓰지 않는다"는 판단과 근거(스크린샷)를 RESULT.md에 적는 것으로 닫는다.
 
 ### 구간 6 — 마무리
+- 스크린샷 찍는 법: 무대를 연 뒤 `__antilego.terrain.map.once('idle', …)`를 기다렸다가 `Page.captureScreenshot`. 테마는 `#btn-theme`을 눌러 바꾼다.
+  보기는 `#stage [data-x="3"]`, `#stage-tint`를 눌러 바꾼다. 크기를 줄이려면 960×600쯤으로 찍는다.
+- RESULT.md의 "순호 님이 판정할 것"에 넣을 후보: 무대의 기본값(지금은 높이 2배 + 짙은 음영 + 고도 색 + 하늘 + 60°), 짙은 음영을 패널 지도에도 쓸지,
+  Mapterhorn 출처 표기 보완안, 구 표시를 둘지.
 - `spikes/13-map-stage/shots/`: 과장 1·2·3배 × 고도 색 켬·끔 비교, 네 장(Judg 13, Josh 10, Acts 27, Luke 10)의 라이트·다크·모바일(390px).
 - 성능: 무대를 처음 여는 데 걸린 시간, 타일 요청 수, 모바일 폭의 부하.
 - RESULT.md: "어느 설정에서 지형이 읽히는가" 판정과 추천 기본값, 순호 님이 판정할 항목.

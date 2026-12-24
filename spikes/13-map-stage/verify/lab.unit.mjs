@@ -40,4 +40,10 @@ check(tones.filter(t => t.startsWith('#')).every(t => /^#[0-9a-f]{6}$/.test(t)),
 const darkRamp = terrainStyle(layers, { ...colors, dark: true }, [], { tint: true }).layers.find(l => l.id === 'tint').paint['color-relief-color'];
 check(JSON.stringify(darkRamp) !== JSON.stringify(ramp) && TINT_STOPS.dark.length === TINT_STOPS.light.length, '다크 테마는 다른 색 눈금');
 check(lookOf({ tint: 'yes' }).tint === false && lookOf({ relief: 'x' }).relief === 'calm', '잘못된 보기 값은 기본으로');
+// 하늘과 지평선.
+check(!('sky' in plain) && DEFAULT_LOOK.sky === false, '기본 보기에는 하늘이 없음');
+const sky = terrainStyle(layers, colors, [], { sky: true }).sky, nightSky = terrainStyle(layers, { ...colors, dark: true }, [], { sky: true }).sky;
+check(/^#[0-9a-f]{6}$/.test(sky['sky-color']) && /^#[0-9a-f]{6}$/.test(sky['fog-color']) && sky['atmosphere-blend'] === 0, '하늘은 하늘색·안개색을 정하고 대기 효과는 끔');
+check(sky['sky-color'] !== nightSky['sky-color'] && sky['fog-ground-blend'] === nightSky['fog-ground-blend'], '다크 테마는 어두운 하늘');
+check(JSON.stringify({ ...terrainStyle(layers, colors, [], { sky: true }), sky: undefined }) === JSON.stringify({ ...plain, sky: undefined }), '하늘은 다른 스타일을 바꾸지 않음');
 console.log(`Map stage unit: ${count} PASS`);

@@ -68,7 +68,15 @@ try {
     check(await js('const m = __antilego.terrain.map, h = document.getElementById("stage-map"); return Math.abs(m.getCanvas().clientWidth - h.clientWidth) <= 1 && Math.abs(m.getCanvas().clientHeight - h.clientHeight) <= 1 && h.clientWidth > 1000'),
       '지도가 무대 크기로 다시 그려짐');
     check(await js('return __antilego.state.open && document.getElementById("panel").getAttribute("aria-hidden") === "false"'), '패널은 뒤에서 열린 채 유지');
-    check(await js('return __antilego.terrain.map.getPitch() > 40'), '무대는 기울인 구도로 시작');
+    check(await js('return Math.abs(__antilego.terrain.map.getPitch() - 60) < .01'), '무대는 60° 기울인 구도로 시작');
+    // 하늘과 더 큰 기울기는 무대에서만. 닫으면 패널의 최대 기울기(55°)로 돌아간다.
+    check(await js('const m = __antilego.terrain.map; return m.getMaxPitch() === 78 && !!m.getSky()?.["fog-color"] && __antilego.terrain.look.sky === true'), '무대는 최대 기울기 78°, 하늘과 안개를 켬');
+    await clickSel(c, '#stage-right'); await settle();
+    check(await js('return Math.abs(__antilego.terrain.map.getBearing() - 30) < .01'), '오른쪽으로 돌리기 30°');
+    await clickSel(c, '#stage-left'); await settle();
+    await clickSel(c, '#stage-tilt'); await settle();
+    check(await js('const m = __antilego.terrain.map; return Math.abs(m.getBearing()) < .01 && m.getPitch() < .01 && document.getElementById("stage-tilt").getAttribute("aria-pressed") === "false"'), '왼쪽으로 돌리기, 기울이기 끔(위에서 보기)');
+    await clickSel(c, '#stage-tilt'); await settle();
     // 높이 과장: 2배로 시작하고 화면에 밝힌다. 닫으면 패널 지도는 1배로 돌아간다.
     check(s.note.includes('높이 2배 과장') && await js('return __antilego.terrain.look.exaggeration === 2 && __antilego.terrain.map.getTerrain().exaggeration === 2'),
       '무대는 높이 2배로 시작하고 "높이 2배 과장"을 밝힘');
@@ -110,6 +118,7 @@ try {
     look = await layerState();
     check(!look.tint && !look.source && look.shade === .4 && await js('return __antilego.terrain.look.relief === "calm" && __antilego.terrain.look.tint === false'),
       '닫으면 패널 지도의 음영과 색이 예전 그대로');
+    check(await js('const m = __antilego.terrain.map; return m.getMaxPitch() === 55 && !m.getSky() && __antilego.terrain.look.sky === false'), '닫으면 최대 기울기 55°, 하늘 없음');
     const after = await view();
     check(same(before, after), `읽던 자리 복귀: 스크롤·선택·지도 시점·방문 기록 (${JSON.stringify(after.cam.map(v => +v.toFixed(4)))}, y=${after.y})`);
     if (!same(before, after)) console.log(JSON.stringify({ before, after }));

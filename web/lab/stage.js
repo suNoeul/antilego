@@ -2,9 +2,10 @@
 // 패널의 지형 지도를 화면 대부분으로 잠깐 키워 보고, 닫으면 읽던 자리(스크롤·선택한 지명·지도 시점)로 돌아온다.
 // 패널의 MapLibre 지도(#terrain-map)를 그대로 옮겨 쓰므로 두 번째 GPU 컨텍스트나 타일 캐시를 만들지 않는다.
 // 지형을 쓸 수 없으면(?map=simple, 지형 실패) 여는 버튼을 조용히 숨긴다.
-const TILT = 50;
+const TILT = 60;        // 무대를 열 때의 기울기
+const MAX_TILT = 78;    // 무대에서만 허용하는 최대 기울기(패널은 55°). 더 눕히면 땅보다 하늘이 많아진다.
 const NOTE = '현대 지형 참고 · 고대 지형 복원 아님';
-const PANEL_LOOK = { exaggeration: 1, relief: 'calm', tint: false };   // 패널 지도의 보기. 무대를 닫을 때 이 값으로 되돌린다.
+const PANEL_LOOK = { exaggeration: 1, relief: 'calm', tint: false, sky: false };   // 패널 지도의 보기. 무대를 닫을 때 이 값으로 되돌린다.
 // 범례의 눈금(높이 m, 막대 위의 위치 %). 낮은 땅이 잘 보이도록 구간마다 같은 폭을 준다.
 const AXIS = [[-400, 0], [0, 25], [500, 50], [1000, 75], [2000, 100]];
 const axisAt = m => {
@@ -57,7 +58,9 @@ export async function init(app, lab) {
         <button id="stage-tilt" class="zbtn zbtn-txt" type="button" aria-pressed="false">기울이기</button>
         <button id="stage-in" class="zbtn" type="button" aria-label="확대">+</button>
         <button id="stage-out" class="zbtn" type="button" aria-label="축소">−</button>
-        <button id="stage-reset" class="zbtn" type="button" aria-label="처음 구도로">⟲</button>
+        <button id="stage-left" class="zbtn" type="button" aria-label="왼쪽으로 돌리기">↺</button>
+        <button id="stage-right" class="zbtn" type="button" aria-label="오른쪽으로 돌리기">↻</button>
+        <button id="stage-reset" class="zbtn zbtn-txt" type="button">처음 구도</button>
       </div>
     </footer>`;
   document.body.append(dialog);
@@ -67,7 +70,7 @@ export async function init(app, lab) {
   let saved = null;      // 열 때 기억한 읽던 자리. null이면 닫힌 상태다.
   let selfNav = false;   // 무대가 스스로 바꾼 선택인지
   // 무대의 보기. 다시 열어도 고른 값을 유지한다(새로 고치면 처음 값).
-  const choice = { exaggeration: 2, relief: 'bold', tint: true };
+  const choice = { exaggeration: 2, relief: 'bold', tint: true, sky: true };
   const isOpen = () => !!saved;
   const live = () => (saved && app.terrain === saved.terrain && app.terrainActive() ? saved.terrain : null);
 
@@ -116,12 +119,14 @@ export async function init(app, lab) {
     saved = { terrain, book: app.state.book, ch: app.state.ch, sel: app.state.sel || null,
       x: window.scrollX, y: window.scrollY, panelY: panel.scrollTop,
       camera: { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() },
+      maxPitch: map.getMaxPitch(),
       focus: document.activeElement, mark: document.createComment('stage') };
     node.before(saved.mark);
     holder.append(node);
     dialog.showModal();
     terrain.resize();
     terrain.setLook?.(choice);
+    map.setMaxPitch(MAX_TILT);
     map.on('moveend', sync);
     frame();
     sync();
@@ -143,6 +148,7 @@ export async function init(app, lab) {
       panel.scrollTop = s.panelY;
       window.scrollTo(s.x, s.y);
     } else if (t) { t.resize(); t.fit(false); }
+    if (t) t.map.setMaxPitch(s.maxPitch);   // 시점을 되돌린 뒤에 낮춘다. 먼저 낮추면 MapLibre가 기울기를 고쳐 잡는다.
     const back = [s.focus, opener, $('map-mode'), $('btn-map')]
       .find(el => el?.isConnected && el.getClientRects?.().length && !el.closest('[inert]'));
     back?.focus({ preventScroll: true });
@@ -151,7 +157,13 @@ export async function init(app, lab) {
 
   opener.addEventListener('click', () => open());
   part('stage-close').addEventListener('click', () => close());
-  part('stage-tilt').addEventListener('click', () => live()?.tilt());
+  const ease = change => {
+    const t = live();
+    if (t) t.map.easeTo({ ...change(t.map), duration: reducedMotion() ? 0 : 350 });
+  };
+  part('stage-tilt').addEventListener('click', () => ease(map => ({ pitch: map.getPitch() > 5 ? 0 : TILT })));
+  part('stage-left').addEventListener('click', () => ease(map => ({ bearing: map.getBearing() - 30 })));
+  part('stage-right').addEventListener('click', () => ease(map => ({ bearing: map.getBearing() + 30 })));
   part('stage-in').addEventListener('click', () => live()?.zoom(.7));
   part('stage-out').addEventListener('click', () => live()?.zoom(-.7));
   part('stage-reset').addEventListener('click', () => frame());

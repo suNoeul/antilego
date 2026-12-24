@@ -5,10 +5,17 @@ export const TERRAIN_BOUNDS = [8, 24, 50, 43];
 export const MAX_PITCH = 55;
 export const DEM_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
 // 지형을 어떻게 보일지(선택 사항). 기본값은 패널 지도 그대로이며, 무대(?lab=stage)만 바꿔 쓴다.
-export const DEFAULT_LOOK = Object.freeze({ exaggeration: 1, relief: 'calm', tint: false });
+export const DEFAULT_LOOK = Object.freeze({ exaggeration: 1, relief: 'calm', tint: false, sky: false });
 export const lookOf = look => ({ ...DEFAULT_LOOK,
   exaggeration: [1, 2, 3].includes(Number(look?.exaggeration)) ? Number(look.exaggeration) : 1,
-  relief: look?.relief === 'bold' ? 'bold' : 'calm', tint: look?.tint === true });
+  relief: look?.relief === 'bold' ? 'bold' : 'calm', tint: look?.tint === true, sky: look?.sky === true });
+// 하늘과 지평선. 많이 기울였을 때(60° 이상) 먼 땅이 안개로 옅어지며 지평선이 생긴다.
+const SKY = {
+  light: { 'sky-color': '#c9dbe4', 'horizon-color': '#f1ece0', 'fog-color': '#f3eee3' },
+  dark: { 'sky-color': '#0f171c', 'horizon-color': '#2b2a25', 'fog-color': '#252320' },
+};
+const skyOf = (colors, look) => (look.sky ? { ...SKY[colors.dark ? 'dark' : 'light'],
+  'fog-ground-blend': .55, 'horizon-fog-blend': .7, 'sky-horizon-blend': .8, 'atmosphere-blend': 0 } : undefined);
 // 음영 'bold': 기울인 큰 화면에서 능선과 골짜기가 읽히도록 그림자를 짙게, 세기를 두 배로 한 값. 'calm'은 패널 값이다.
 const BOLD_SHADE = { light: { shadow: '#4e5440', highlight: '#ffffff' }, dark: { shadow: '#06090a', highlight: '#a8a48c' } };
 const reliefPaint = (colors, look) => {
@@ -106,6 +113,7 @@ export function terrainStyle(layers, colors, regions = [], look = DEFAULT_LOOK) 
       regions: geo(regionData(regions)),
     },
     terrain: { source: 'elevation', exaggeration: look.exaggeration },
+    ...(look.sky ? { sky: skyOf(colors, look) } : {}),
     layers: [
       { id: 'sea', type: 'background', paint: { 'background-color': colors.sea } },
       { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': colors.land } },
@@ -401,6 +409,7 @@ class TerrainMap {
     for (const layer of terrainStyle(this.options.layers, palette(), [], this.look).layers) {
       for (const [key, value] of Object.entries(layer.paint || {})) this.map.setPaintProperty(layer.id, key, value);
     }
+    if (this.look.sky) this.map.setSky(skyOf(palette(), this.look));
     this.map.setTerrain({ source: 'elevation', exaggeration: this.look.exaggeration });
   }
 
@@ -415,6 +424,7 @@ class TerrainMap {
       this.map.addLayer(tintLayer(colors), 'relief');
     }
     if (!look.tint && this.map.getLayer('tint')) { this.map.removeLayer('tint'); this.map.removeSource('tint'); }
+    if (look.sky !== prev.sky) this.map.setSky(skyOf(colors, look));
     if (look.relief !== prev.relief) {
       for (const [key, value] of Object.entries(reliefPaint(colors, look))) this.map.setPaintProperty('relief', key, value);
     }
