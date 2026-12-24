@@ -1,0 +1,58 @@
+--- a/spikes/01-web-prototype/build.py
++++ b/spikes/01-web-prototype/build.py
+@@ -296,6 +296,9 @@
+         entry["ko"] = o["ko"]
+         entry["confidence"] = o.get("conf") or 0.0
+         entry["source"] = "manual"
++        for key in ("alt", "skip", "at"):      # 표기 이형 · 뺄 절(또는 "절#몇 번째") · 더할 절
++            if o.get(key):
++                entry[key] = o[key]
+         ko_map[pid] = entry
+         if o["ko"] is None:
+             suppressed.add(pid)
+@@ -383,6 +386,15 @@
+         if spans:
+             return spans, cand
+     return [], None
++
++
++def locate_forms(text: str, forms: list[str], allow_one: bool = False):
++    """표기 이형까지 찾는다. 같은 장소 안에서 겹치면 긴 것만 남긴다. 하나도 없으면 대표 표기로 locate()."""
++    if len(forms) > 1:
++        own = resolve_overlaps([(s, e, "") for f in forms for s, e in find_all(text, f)])
++        if own:
++            return [(s, e) for s, e, _ in own], forms[0]
++    return locate(text, forms[0], allow_one)
+ 
+ 
+ def resolve_overlaps(cands):
+@@ -538,21 +550,25 @@
+         if info["lat"] is None:
+             skipped_no_coord[pid] = len(info["verses"])
+             continue
+-        for osis in info["verses"]:
++        skip = set(km.get("skip", []))
++        for osis in info["verses"] + [r for r in km.get("at", []) if r not in info["verses"]]:
++            if osis in skip:
++                continue
+             t = text.get(osis)
+             if t is None:
+                 unlocated.append({"p": pid, "en": info["en"], "ko": ko, "ref": osis,
+                                   "why": "본문에 그 절이 없음"})
+                 continue
+-            spans, used = locate(t, ko, allow_one=pid in one_syl)
++            spans, used = locate_forms(t, [ko, *km.get("alt", [])], allow_one=pid in one_syl)
+             if not spans:
+                 unlocated.append({"p": pid, "en": info["en"], "ko": ko, "ref": osis,
+                                   "why": "본문에서 못 찾음"})
+                 continue
+             if used != ko:
+                 used_josa_fallback[pid] += 1
+-            for s, e in spans:
+-                cand_by_verse[osis].append((s, e, pid))
++            for k, (s, e) in enumerate(sorted(spans), 1):
++                if f"{osis}#{k}" not in skip:
++                    cand_by_verse[osis].append((s, e, pid))
+ 
+     # --- 겹침 해소
+     mentions_by_verse = {}

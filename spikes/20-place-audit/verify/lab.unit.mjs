@@ -13,8 +13,9 @@ import { bestSpan, spanCandidates, expectedGenerics } from '../lib/search.mjs';
 import { findAllEn, locateEn, simulateEn, withoutOthersNames, plainName } from '../lib/english.mjs';
 import { judgeKo, namedCount, borrowedKo } from '../lib/detect.mjs';
 import { judgeCoord, km } from '../lib/coords.mjs';
-import { classify, acceptAsk, diffByPlace } from '../lib/review.mjs';
+import { classify, askSpecs, asOverride, diffByPlace } from '../lib/review.mjs';
 import { quote } from '../lib/markdown.mjs';
+import { mergeDraft } from '../draft.mjs';
 
 let checks = 0;
 const equal = (a, b, label) => { assert.deepEqual(a, b, label); checks++; };
@@ -154,7 +155,14 @@ equal(classify({ displayed: true, ko: '수종자' }, 'wrong', { act: 'fix' }, '�
 equal(classify({ displayed: true, ko: '실루기아에' }, 'josa', null, '실루기아', []), { type: '경계', sub: '조사 포함' }, '조사');
 equal(classify({ displayed: true, ko: '라못' }, 'weak', { act: 'fix', boundary: true }, '길르앗 라못', []), { type: '경계', sub: '이름 일부' }, '이름 일부');
 equal(classify({ displayed: false, ko: '유브라데', conf: 0.5 }, 'ok', { act: 'fix' }, '유브라데', []), { type: '누락', sub: '신뢰도' }, '문턱 미달');
-equal(acceptAsk({ type: '오탐', verses: null, ko: '동방', alt: [], skip: [], info: { displayed: true, ko: '동방' } }).ko, null, '판정 항목: 빼는 쪽의 초안');
+{
+  const ask = (rec, info, more = {}) => askSpecs({ rec, info, ko: info.ko, alt: [], skip: [], verses: null, ...more });
+  equal(ask('hide', { displayed: true, ko: '동방' }), { rec: { ko: null }, other: null }, '판정: 표시하지 않기를 권하고, 아니면 지금 그대로');
+  equal(ask('hide', { displayed: false, ko: '성소' }), { rec: null, other: { ko: '성소', alt: [], skip: [] } }, '판정: 지금처럼 숨기고, 아니면 표시');
+  equal(ask('skip', { displayed: true, ko: '실로' }, { verses: ['Gen.49.10'] }).rec.skip, ['Gen.49.10'], '판정: 그 절만 뺀다');
+  equal(ask('keep', { displayed: true, ko: '구브로' }, { alt: ['깃딤'] }), { rec: null, other: { ko: '구브로', alt: ['깃딤'], skip: [] } }, '판정: 더하지 않기를 권한다');
+  equal(asOverride({ ko: null }).cat, 'suppress', '표시하지 않는 항목의 꼴');
+}
 {
   const m = (...x) => new Map([['X', x]]);
   const d = diffByPlace(m([0, 2, 'a'], [5, 7, 'b']), m([0, 5, 'a'], [8, 9, 'c']));
@@ -170,6 +178,18 @@ equal(acceptAsk({ type: '오탐', verses: null, ko: '동방', alt: [], skip: [],
 }
 equal(quote({ text: '브엘세바와 에셈과 돌랏과', mark: [[6, 8]], now: [[6, 9]] }), '브엘세바와 **에셈**~~과~~ 돌랏과', '인용: 조사만 취소선');
 
+// ── 사전 초안 ───────────────────────────────────────────────────────────────
+{
+  const file = 'data/derived/places.ko.overrides.json', c = (id, key, entry, more = {}) => ({ id, confidence: '상', needs_decision: false, proposal: { file, key, entry }, ...more });
+  const list = [c('D2-001', 'a', { ko: '가', alt: ['나'] }), c('D2-002', 'b', { ko: '다' }, { needs_decision: true }), c('D2-003', 'c', { ko: '라' }, { confidence: '하' }), { ...c('D2-004', 'd', { lon: 1 }), proposal: { file: 'data/derived/places.coords.overrides.json', key: 'd', entry: { lon: 1 } } }];
+  equal(mergeDraft({ z: { ko: '옛' } }, list, { confidence: ['상'] }), { overrides: { z: { ko: '옛' }, a: { ko: '가', alt: ['나'] } }, used: ['D2-001'] }, '확신과 판정 여부로 고르고, 좌표 후보는 섞지 않는다');
+  equal(mergeDraft({}, list, { plain: true, withAsk: true, except: ['D2-003'] }).overrides, { a: { ko: '가' }, b: { ko: '다' } }, '지금의 빌더용: 이형 키를 뺀다');
+  const group = { id: 'D2-009', confidence: '중', needs_decision: true, proposal: { file, entry: null, entries: { a: { ko: '옛', skip: ['Rev.3.12'] }, n: { cat: 'suppress', conf: 0, ko: null }, j: { ko: '유', at: ['Mark.3.8'] } } } };
+  equal(mergeDraft({ j: { ko: '유대', at: ['Luke.4.44'] } }, [group, ...list], { withAsk: true, confidence: ['상', '중'] }).overrides,
+    { j: { ko: '유대', at: ['Luke.4.44', 'Mark.3.8'] }, a: { ko: '가', alt: ['나'], skip: ['Rev.3.12'] }, b: { ko: '다' }, n: { cat: 'suppress', conf: 0, ko: null } }, '해석 묶음은 이미 고친 표기를 지키고 절만 합친다');
+  equal(mergeDraft({}, [group], {}).used, [], '판정 전의 묶음은 넣지 않는다');
+}
+
 // ── 후보 목록과 판단 기록의 짜임 ─────────────────────────────────────────────
 {
   const here = p => new URL(`../${p}`, import.meta.url), json = p => JSON.parse(readFileSync(here(p), 'utf8'));
@@ -177,18 +197,22 @@ equal(quote({ text: '브엘세바와 에셈과 돌랏과', mark: [[6, 8]], now: 
   ok(Object.values(review.places).every(r => acts.has(r.act) && (r.act !== 'fix' || r.ko) && (r.act !== 'ask' || r.why)), '판단마다 까닭과 표기가 있다');
   ok(Object.keys(review.confirmed).every(id => !review.places[id]), '한 장소에 판단이 둘이지 않다');
   const { candidates: C } = json('candidates.json');
+  ok(C.filter(c => c.needs_decision && c.type !== '좌표 불확실').every(c => c.proposal.rec), '판정이 필요한 후보마다 권하는 답이 있다');
   equal(new Set(C.map(c => c.id)).size, C.length, '후보 번호가 겹치지 않는다');
   ok(C.every((c, i) => i === 0 || C[i - 1].affected >= c.affected), '영향이 큰 것부터 늘어놓았다');
   ok(C.every(c => ['상', '중', '하'].includes(c.confidence) && c.reason && c.evidence.length), '모든 후보에 확신·까닭·근거 절이 있다');
-  ok(C.slice(0, 50).every(c => c.evidence[0].text && (c.proposal.entry || c.proposal.change || c.proposal.with)), '상위 50건에 인용과 수정 초안이 있다');
+  ok(C.slice(0, 50).every(c => c.evidence[0].text && (c.proposal.entry || c.proposal.other || c.proposal.change || c.proposal.with)), '상위 50건에 인용과 수정 초안이 있다');
   // 인용은 지금 저장소의 본문과 한 글자도 다르지 않아야 한다
   const chapters = new Map();
   const verse = (ver, osis) => { const [b, c, v] = osis.split('.'), k = `${ver}/books/${b}/${c}`; if (!chapters.has(k)) chapters.set(k, JSON.parse(readFileSync(new URL(`../../../web/data/${k}.json`, import.meta.url), 'utf8')).verses); return chapters.get(k).find(x => x.v === Number(v)).text; };
   const quotes = C.flatMap(c => c.evidence);
   ok(quotes.every(e => verse(e.ver, e.osis) === e.text), `근거 인용 ${quotes.length}건이 본문과 같다`);
   ok(quotes.every(e => [...e.mark, ...e.now].every(([s, t]) => s >= 0 && s < t && t <= e.text.length)), '밑줄 자리가 본문 안에 있다');
-  const forms = C.filter(c => ['오탐', '경계', '누락'].includes(c.type) && !c.group && c.ko_new && c.affected);
-  ok(forms.every(c => c.evidence[0].mark.length === 0 || c.evidence[0].mark.some(([s, t]) => [c.ko_new, ...c.alt].includes(c.evidence[0].text.slice(s, t)))), '제안하는 표기가 근거 절에 실제로 있다');
+  // 판정이 필요한 후보는 "다르게 정한다면" 쪽의 표기가 근거에 표시될 수도 있다
+  const words = c => [c.proposal.entry, c.proposal.other].filter(Boolean).flatMap(e => [e.ko, ...(e.alt || [])]);
+  const forms = C.filter(c => ['오탐', '경계', '누락'].includes(c.type) && !c.group && c.affected && c.evidence[0].mark.length);
+  const off = forms.filter(c => !c.evidence[0].mark.some(([s, t]) => words(c).includes(c.evidence[0].text.slice(s, t))));
+  equal(off.map(c => c.id), [], `제안하는 표기가 근거 절에 실제로 있다(${forms.length}건)`);
 }
 
 // ── build.py 와의 맞춤 (알림만. 규칙이 바뀌면 점검을 다시 돌리기 전에 rules.mjs 를 맞춘다) ─────

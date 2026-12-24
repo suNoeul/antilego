@@ -40,7 +40,7 @@ export function buildEntries(ctx, review) {
     if (r?.act === 'none') ko = null;
     const act = r ? r.act : 'fix';
     const cls = act === 'ok' ? null : classify(info, verdict.verdict, r, ko, alt);
-    out.push({ pid: info.id, en: info.en, info, verdict, act, ko, alt, skip: r?.skip || [], at: r?.at || [], conf: r?.conf || (act === 'none' ? '상' : ok ? '상' : '중'), why: r?.why || '', human: Boolean(r), verses: r?.verses || null, ...(r?.type ? { type: r.type, sub: r.sub } : cls || { type: null, sub: null }) });
+    out.push({ pid: info.id, en: info.en, info, verdict, act, ko, alt, skip: r?.skip || [], at: r?.at || [], conf: r?.conf || (act === 'none' ? '상' : ok ? '상' : '중'), why: r?.why || '', human: Boolean(r), rec: r?.rec || null, verses: r?.verses || null, ...(r?.type ? { type: r.type, sub: r.sub } : cls || { type: null, sub: null }) });
   }
   return out;
 }
@@ -57,13 +57,21 @@ export function trialOverrides(ctx, entries) {
   return o;
 }
 
-/** 판정이 필요한 항목을 제안대로 받아들였을 때의 사전 항목. 표기가 없으면 표시하지 않는 쪽이다. */
-export function acceptAsk(e) {
-  const skip = e.type === '오탐' && e.verses ? e.verses : e.skip;
-  if (e.type === '오탐' && !e.verses && e.info.displayed && e.ko === e.info.ko) return { cat: 'suppress', conf: 0, ko: null };
-  if (!e.ko) return { cat: 'suppress', conf: 0, ko: null };
-  return { cat: 'fix', conf: 1, ko: e.ko, ...(e.alt.length ? { alt: e.alt } : {}), ...(skip.length ? { skip } : {}) };
+/**
+ * 판정이 필요한 항목의 두 갈래. { rec: 권하는 답, other: 다르게 정한다면 } — null 은 "지금 그대로".
+ *   hide 표시하지 않는다 · skip 정해진 절만 뺀다 · keep 지금 그대로 둔다 · show 표시한다
+ */
+export function askSpecs(e) {
+  const i = e.info, shown = { ko: e.ko ?? i.ko, alt: e.alt, skip: e.skip }, less = { ko: i.ko, alt: [], skip: e.verses || [] };
+  if (e.rec === 'hide') return { rec: i.displayed ? { ko: null } : null, other: i.displayed && shown.ko === i.ko && !shown.alt.length ? null : shown };
+  if (e.rec === 'skip') return { rec: less, other: null };
+  if (e.rec === 'keep') return { rec: null, other: e.alt.length ? shown : less };
+  return { rec: shown, other: null };
 }
+
+/** 항목 → 사전의 꼴 */
+export const asOverride = spec => (spec.ko === null ? { cat: 'suppress', conf: 0, ko: null }
+  : { cat: 'fix', conf: 1, ko: spec.ko, ...(spec.alt?.length ? { alt: spec.alt } : {}), ...(spec.skip?.length ? { skip: spec.skip } : {}) });
 
 /** 임시 사전으로 세 역본의 밑줄을 다시 긋는다. */
 export function trial(ctx, overrides, opts = {}) {

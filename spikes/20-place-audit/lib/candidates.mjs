@@ -1,6 +1,6 @@
 // 점검 결과를 후보 목록으로 묶는다. 읽기만 한다. 데이터 파일은 고치지 않는다.
 import { findAll } from './rules.mjs';
-import { buildEntries, trialOverrides, trial, diffByPlace, acceptAsk } from './review.mjs';
+import { buildEntries, trialOverrides, trial, diffByPlace, askSpecs, asOverride } from './review.mjs';
 import { namedCount, NAMED_MIN } from './detect.mjs';
 import { judgeCoord } from './coords.mjs';
 import { koRefOf } from './context.mjs';
@@ -91,23 +91,33 @@ export function buildCandidates(ctx, review) {
   for (const e of entries) {
     if (!e.type || e.sub === '밀려남') continue;
     const ask = e.act === 'ask';
-    let d = diff.get(e.pid), after = T.krv.mentions, spec = { ko: e.ko, alt: e.alt, skip: e.skip };
+    const from = ask && e.verses ? T.krv.mentions : ctx.sim.mentions;                      // 절이 정해진 판정은 그 판정만의 변화를 센다
+    const none = { removed: 0, added: 0, widened: 0 }, size = d => d.removed + d.added + d.widened;
+    let d = diff.get(e.pid) || none, after = T.krv.mentions, spec = { ko: e.ko, alt: e.alt, skip: e.skip }, two = null;
     if (ask) {
-      spec = acceptAsk(e);
-      const t = trial(ctx, { ...overrides, [e.pid]: spec });
-      after = t.krv.mentions; d = diffByPlace(ctx.sim.mentions, after).get(e.pid);
+      two = askSpecs(e);
+      let best = null;
+      for (const x of [two.rec, two.other]) {
+        if (!x) continue;
+        const o = { ...overrides, [e.pid]: asOverride(x) };
+        let m = trial(ctx, o).krv.mentions, y = diffByPlace(from, m).get(e.pid) || none;
+        if (!size(y)) { m = trial(ctx, o, { extraTail: PEOPLE_TAIL }).krv.mentions; y = diffByPlace(from, m).get(e.pid) || none; }    // `거라사인` 처럼 …인 규칙이 있어야 붙는 곳
+        if (!best || size(y) > size(best.d)) best = { d: y, after: m };
+      }
+      if (best) { d = best.d; after = best.after; }
     }
-    const beforeSpans = spansOf(ctx.sim.mentions, e.pid), beforeKeys = new Set(beforeSpans.map(x => x.join(':')));
+    const beforeSpans = spansOf(from, e.pid), beforeKeys = new Set(beforeSpans.map(x => x.join(':')));
     const afterSpans = spansOf(after, e.pid), fresh = afterSpans.filter(x => !beforeKeys.has(x.join(':')));
     const gone = beforeSpans.filter(x => !new Set(afterSpans.map(y => y.join(':'))).has(x.join(':')));
     const ev = fresh.length ? evidenceList(ctx, e.pid, fresh) : evidenceList(ctx, e.pid, gone.length ? gone : beforeSpans).map(x => ({ ...x, now: x.mark, mark: [] }));
     if (!ev.length) { const v = e.info.place.verses.find(x => ctx.web.text.krv[x.osis]); if (v) ev.push(evidenceAt(ctx, e.pid, v.osis, findAll(ctx.web.text.krv[v.osis], e.ko || ''))); }
-    const reason = reasonOf(ctx, e, []);
-    const change = { removed: d?.removed || 0, added: d?.added || 0, widened: d?.widened || 0 };
-    push({ type: e.type, sub: e.sub, ...base(e.info), ko_new: spec.ko, alt: spec.alt || [], affected: change.removed + change.added + change.widened, change,
+    const reason = reasonOf(ctx, e, []) + (ask && !e.info.place.chosen ? '. 원자료에 좌표가 없어서, 표시하기로 정해도 지금은 밑줄이 붙지 않는다' : '');
+    const change = { removed: d.removed, added: d.added, widened: d.widened }, main = ask ? two.rec : spec;
+    const words = x => (!x ? (e.info.displayed ? '지금 그대로 둔다' : '지금처럼 표시하지 않는다') : x.ko === null ? '밑줄을 뺀다' : x.skip?.length ? '이 자리만 뺀다' : x.alt?.length && x.ko === e.info.ko ? `\`${x.alt.join('`·`')}\`에도 긋는다` : `\`${x.ko}\`에 긋는다`);
+    push({ type: e.type, sub: e.sub, ...base(e.info), ko_new: ask ? (main ? main.ko : e.info.displayed ? e.info.ko : null) : spec.ko, alt: main?.alt || [], affected: size(d), change,
       ...(e.info.displayed ? {} : { english: { kjv: spansOf(F.kjv.mentions, e.pid).length, bsb: spansOf(F.bsb.mentions, e.pid).length } }),
-      evidence: ev, verses: [...new Set([...fresh, ...gone].map(x => x[0]))].sort((a, b) => ctx.verseKey(a) - ctx.verseKey(b)),
-      proposal: { file: 'data/derived/places.ko.overrides.json', key: e.pid, entry: draftOf(e, ev[0], reason, spec), replaces: Boolean(e.info.override) },
+      evidence: ev, verses: [...new Set([...fresh, ...gone].map(x => x[0]))].sort((x, y) => ctx.verseKey(x) - ctx.verseKey(y)),
+      proposal: { file: 'data/derived/places.ko.overrides.json', key: e.pid, entry: main ? draftOf(e, ev[0], reason, main) : null, ...(ask ? { rec: words(two.rec), other: two.other ? draftOf(e, ev[0], reason, two.other) : null, other_text: words(two.other) } : {}), replaces: Boolean(e.info.override) },
       confidence: e.conf, needs_decision: ask, reason, checked: e.human ? '사람' : '기계+확인' });
   }
 
@@ -180,10 +190,17 @@ export function buildCandidates(ctx, review) {
       affected = sp.length; verses = [...new Set(sp.map(x => x[1]))]; evidence = sp.slice(0, 3).map(([pid, o, s, e]) => evidenceAt(ctx, pid, o, [[s, e]]));
     } else if (g.marks) {
       const sp = Object.entries(g.marks).flatMap(([k, pids]) => { const [o, nth] = k.split('#'); return pids.flatMap(pid => spansOf(ctx.sim.mentions, pid).filter(x => x[0] === o).sort((a, b) => a[1] - b[1]).filter((_, i) => !nth || i + 1 === Number(nth)).map(x => [pid, ...x])); });
-      affected = sp.length; verses = [...new Set(sp.map(x => x[1]))]; places = [...new Set(sp.map(x => x[0]))]; evidence = sp.slice(0, 3).map(([pid, o, s, e]) => evidenceAt(ctx, pid, o, [[s, e]]));
+      affected = sp.length; verses = [...new Set(sp.map(x => x[1]))]; places = [...new Set(sp.map(x => x[0]))]; evidence = sp.slice(0, 3).map(([pid, o, s, e]) => ({ ...evidenceAt(ctx, pid, o, []), now: [[s, e]] }));      // 빼자는 자리
+    }
+    // 권하는 답을 사전의 꼴로도 적는다(사전으로 표현되는 묶음만). 규칙과 영어 파일의 묶음은 entries 가 없다
+    const entries = {}, koOf = pid => entries[pid] ||= { cat: 'fix', conf: 1, en: en(pid), ko: ctx.info.get(pid).ko };
+    if (g.act === 'ask' && g.propose.file.endsWith('places.ko.overrides.json') && g.rec !== '더하지 않는다') {
+      if (g.marks) for (const [k, pids] of Object.entries(g.marks)) for (const pid of pids) (koOf(pid).skip ||= []).push(k);
+      else if (g.adds) for (const [o, , pid] of g.adds) (koOf(pid).at ||= []).push(o);
+      else for (const pid of g.places) entries[pid] = { cat: 'suppress', conf: 0, en: en(pid), ko: null, note: g.title };
     }
     push({ type: g.type, sub: g.sub, group: g.id, title: g.title, pid: places[0], en: places.map(en).slice(0, 6).join(', ') + (places.length > 6 ? ` 외 ${places.length - 6}곳` : ''), places, ko_now: null, ko_new: null, alt: [], mentions_now: affected, refs: verses.length,
-      affected, change, ...(english ? { english } : {}), evidence, verses: [...new Set(verses)].sort((a, b) => ctx.verseKey(a) - ctx.verseKey(b)), proposal: { ...g.propose, entry: null }, confidence: g.conf, needs_decision: g.act === 'ask', reason: g.why, checked: '사람' });
+      affected, change, ...(english ? { english } : {}), evidence, verses: [...new Set(verses)].sort((a, b) => ctx.verseKey(a) - ctx.verseKey(b)), proposal: { ...g.propose, entry: null, ...(g.rec ? { rec: g.rec } : {}), ...(Object.keys(entries).length ? { entries } : {}) }, confidence: g.conf, needs_decision: g.act === 'ask', reason: g.why, checked: '사람' });
   }
 
   out.sort((a, b) => b.affected - a.affected || b.mentions_now - a.mentions_now || TYPES.indexOf(a.type) - TYPES.indexOf(b.type) || (a.en < b.en ? -1 : 1));
