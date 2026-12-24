@@ -63,7 +63,7 @@ export function josaStripped(ko, minLen = MIN_KO_LEN) {
 }
 
 /** 겹치지 않는 전체 출현 위치 [[s, e]]. 낱말 경계 규칙을 통과한 것만. */
-export function findAll(text, needle) {
+export function findAll(text, needle, ok = tailOk) {
   const spans = [];
   if (!needle) return spans;
   let i = 0;
@@ -71,7 +71,7 @@ export function findAll(text, needle) {
     i = text.indexOf(needle, i);
     if (i < 0) return spans;
     const e = i + needle.length;
-    if ((i === 0 || !isHangul(text[i - 1])) && tailOk(hangulRun(text, e))) { spans.push([i, e]); i = e; }
+    if ((i === 0 || !isHangul(text[i - 1])) && ok(hangulRun(text, e))) { spans.push([i, e]); i = e; }
     else i += 1;
   }
 }
@@ -93,11 +93,11 @@ export function findAllRaw(text, needle) {
 }
 
 /** 스펙 밑줄 규칙 2. { spans, used } — 못 찾으면 { spans: [], used: null }. */
-export function locate(text, ko, allowOne = false) {
-  let spans = findAll(text, ko);
+export function locate(text, ko, allowOne = false, ok = tailOk) {
+  let spans = findAll(text, ko, ok);
   if (spans.length) return { spans, used: ko };
   for (const cand of josaStripped(ko, allowOne ? 1 : MIN_KO_LEN)) {
-    spans = findAll(text, cand);
+    spans = findAll(text, cand, ok);
     if (spans.length) return { spans, used: cand };
   }
   return { spans: [], used: null };
@@ -127,6 +127,7 @@ export function applyOverrides(auto, overrides) {
     entry.source = 'manual';
     if (o.alt) entry.alt = o.alt;         // (제안) 표기 이형 — 지금의 build.py 에는 없다. 적용 계획의 모의 실행에만 쓴다.
     if (o.skip) entry.skip = o.skip;      // (제안) 절 단위 제외
+    if (o.at) entry.at = o.at;            // (제안) 원자료의 절 목록에 더할 절
     koMap[pid] = entry;
     if (o.ko === null || o.ko === undefined) suppressed.add(pid);
     else if (o.ko.length === 1 && (o.conf || 0.0) >= 1.0) oneSyl.add(pid);
@@ -143,14 +144,16 @@ export function applyOverrides(auto, overrides) {
  *   상태: 'no_ko' | 'low_conf' | 'no_coord' | 'no_verse' | 'not_found' | 'located' | 'overlap_lost'
  */
 export function simulate(text, places, koMap, oneSyl = new Set(), opts = {}) {
+  // (제안 규칙) 꼬리에 더 허용할 말. 예: ['인'] → 갈대아인·애굽인의 `갈대아`·`애굽`
+  const ok = opts.extraTail ? run => tailOk(run) || opts.extraTail.some(x => run.startsWith(x)) : tailOk;
   const cand = new Map();
   const status = new Map();
   for (const p of [...places].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
     const km = koMap[p.id] || {};
     const ko = km.ko, conf = km.confidence || 0.0;
     const forms = opts.useAlt && ko ? [ko, ...(km.alt || [])] : [ko];
-    const skip = opts.useAlt && km.skip ? new Set(km.skip) : null;
-    for (const osis of p.verses) {
+    const skip = opts.useAlt && km.skip ? new Set(km.skip) : null;     // 'Gen.11.31' 절 전체, 'Gen.11.31#1' 첫 번째 출현만
+    for (const osis of opts.useAlt && km.at ? [...p.verses, ...km.at.filter(o => !p.verses.includes(o))] : p.verses) {
       const key = `${p.id}|${osis}`;
       if (!ko) { status.set(key, 'no_ko'); continue; }
       if (conf < MIN_CONF) { status.set(key, 'low_conf'); continue; }
@@ -159,15 +162,17 @@ export function simulate(text, places, koMap, oneSyl = new Set(), opts = {}) {
       if (t === undefined) { status.set(key, 'no_verse'); continue; }
       if (skip && skip.has(osis)) { status.set(key, 'skipped'); continue; }
       let spans = [];
-      if (forms.length === 1) spans = locate(t, ko, oneSyl.has(p.id)).spans;
+      if (forms.length === 1) spans = locate(t, ko, oneSyl.has(p.id), ok).spans;
       else {
         // (제안 규칙) 표기 이형: 모든 표기의 출현을 모은다. 같은 장소 안에서 겹치면 긴 것만 남긴다.
         const own = [];
-        for (const f of forms) for (const [s, e] of findAll(t, f)) own.push([s, e, p.id]);
+        for (const f of forms) for (const [s, e] of findAll(t, f, ok)) own.push([s, e, p.id]);
         spans = resolveOverlaps(own).map(([s, e]) => [s, e]);
-        if (!spans.length) spans = locate(t, ko, oneSyl.has(p.id)).spans;
+        if (!spans.length) spans = locate(t, ko, oneSyl.has(p.id), ok).spans;
       }
       if (!spans.length) { status.set(key, 'not_found'); continue; }
+      if (skip) spans = [...spans].sort((a, b) => a[0] - b[0]).filter((_, k) => !skip.has(`${osis}#${k + 1}`));
+      if (!spans.length) { status.set(key, 'skipped'); continue; }
       status.set(key, 'located');
       if (!cand.has(osis)) cand.set(osis, []);
       for (const [s, e] of spans) cand.get(osis).push([s, e, p.id]);

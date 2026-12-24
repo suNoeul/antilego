@@ -157,7 +157,7 @@ export function parseTipnr(text) {
     const eq = strong.lastIndexOf('=');
     cur.subs.push({
       label, uname: (f[1] || '').trim(), orig: eq >= 0 ? strong.slice(eq + 1).trim() : '',
-      strong: strong.split('«')[0], forms: tipnrForms(f[3]), refs,
+      strong: strong.split('«')[0], rawName: f[3], forms: tipnrForms(f[3]), refs,
     });
   }
   const out = [];
