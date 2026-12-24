@@ -7,16 +7,15 @@
 .m3d-entry + .m3d-entry { margin-top: -24px; }
 .m3d-entry span { color: var(--muted); margin-left: 10px; }
 .m3d-entry:hover span, .m3d-entry[aria-expanded="true"] span { color: var(--accent); }
-/* 지명(색만 다름)과 구별되게 점선 밑줄로 표시한다. 글자색은 본문 그대로다. */
-.m3d-mark { font: inherit; color: inherit; background: none; border: 0; border-radius: 3px; padding: 0 1px; margin: 0 -1px; cursor: pointer;
-  text-decoration: underline dotted; text-decoration-color: var(--muted); text-decoration-thickness: 1px; text-underline-offset: 5px; }
-.m3d-mark:hover { background: var(--hl-soft); }
-.m3d-mark[aria-pressed="true"] { background: var(--hl-soft); text-decoration-style: solid; }
-.m3d-mark.is-dim { background: var(--hl); text-decoration-color: var(--ink); }
-.m3d-vmark { font: 10px/1 var(--sans); color: var(--muted); background: none; border: 1px dotted var(--muted); border-radius: 8px;
-  padding: 2px 6px; margin-left: 6px; vertical-align: middle; cursor: pointer; }
+/* 본문 안의 표시에는 밑줄을 쓰지 않는다(Spike 02의 결정). 글자색은 본문 그대로 두고 아주 옅은 바탕색으로만 구별한다. */
+.m3d-mark { font: inherit; color: inherit; background: var(--hl-soft); border: 0; border-radius: 3px; padding: 0 2px; margin: 0 -2px;
+  text-decoration: none; cursor: pointer; }
+.m3d-mark:hover, .m3d-mark[aria-pressed="true"] { background: var(--hl); }
+.m3d-mark.is-dim { box-shadow: 0 0 0 2px var(--hl); }
+.m3d-vmark { font: 10px/1 var(--sans); color: var(--muted); background: var(--hl-soft); border: 0; border-radius: 8px;
+  padding: 3px 6px; margin-left: 6px; vertical-align: middle; cursor: pointer; }
 .m3d-vmark::before { content: "치수"; }
-.m3d-vmark[aria-pressed="true"] { color: var(--ink); border-style: solid; background: var(--hl-soft); }
+.m3d-vmark:hover, .m3d-vmark[aria-pressed="true"] { color: var(--ink); background: var(--hl); }
 .m3d-entry:focus-visible, .m3d-mark:focus-visible, .m3d-vmark:focus-visible, .m3d-panel button:focus-visible,
 .m3d-panel summary:focus-visible, .m3d-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 
@@ -49,6 +48,33 @@ html.m3d-open { scroll-padding-top: calc(var(--topbar-h) + 12px); }
 .m3d-close { flex: none; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none; color: var(--muted);
   font-size: 20px; line-height: 1; cursor: pointer; }
 .m3d-close:hover { color: var(--ink); background: var(--hl); }
+/* 무대: 캔버스와 그 위의 글자. 모바일 시트에서는 높이를 화면에 맞춘다. */
+.m3d-stage { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--card); }
+.m3d-stage[data-gl="off"] { aspect-ratio: auto; }
+.m3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.m3d-canvas:active { cursor: grabbing; }
+.m3d-canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.m3d-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; font-size: 11px; line-height: 1.35; }
+.m3d-labels > div { position: absolute; left: 0; top: 0; visibility: hidden; color: var(--muted); white-space: nowrap; }
+.m3d-labels span { display: block; }
+.m3d-labels .m3d-l-dim { padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--ink);
+  font-variant-numeric: tabular-nums; text-align: center; }
+.m3d-labels .m3d-l-dim span + span { color: var(--muted); font-size: 10px; }
+.m3d-labels .m3d-l-dim.is-on { border-color: var(--ink); font-weight: 700; }
+.m3d-labels .m3d-l-name.is-on { color: var(--ink); font-weight: 700; }
+.m3d-labels .m3d-l-compass { font-size: 10px; }
+.m3d-labels .m3d-pin { width: 12px; height: 12px; border: 1.5px dashed var(--muted); border-radius: 50%; }
+.m3d-labels .m3d-pin.is-on { border-style: solid; border-color: var(--ink); }
+.m3d-ctl { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 4px; }
+.m3d-btn { font: inherit; font-size: 12px; line-height: 1; min-width: 28px; height: 28px; padding: 0 7px; color: var(--ink); background: var(--card);
+  border: 1px solid var(--line); border-radius: 5px; cursor: pointer; }
+.m3d-btn:hover { background: var(--hl); }
+.m3d-btn[aria-pressed="true"] { border-color: var(--ink); background: var(--hl); font-weight: 600; }
+.m3d-nogl { margin: 0; padding: 14px; color: var(--muted); font-size: 12px; }
+.m3d-scale { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.m3d-scale[hidden] { display: none; }
+.m3d-scale-note { color: var(--muted); font-size: 11px; }
+@media (max-width: 899px) { .m3d-stage { aspect-ratio: auto; height: clamp(180px, 30vh, 280px); } }
 .m3d-live { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .m3d-card, .m3d-items, .m3d-tablebox, .m3d-more { padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.7; }
 
