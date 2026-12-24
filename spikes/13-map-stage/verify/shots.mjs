@@ -1,6 +1,7 @@
 // 비교 스크린샷과 성능 기록을 만든다(실제 지형 타일, 인터넷 필요). 자동 검사에는 들어가지 않는다.
 // 사용: 미리보기 서버와 디버그 포트를 연 헤드리스 Chrome을 띄운 뒤
-//   CDP_PORT=<포트> WEB_ORIGIN=http://127.0.0.1:8771 node spikes/13-map-stage/verify/shots.mjs
+//   CDP_PORT=<포트> WEB_ORIGIN=http://127.0.0.1:8771 node spikes/13-map-stage/verify/shots.mjs [이름 일부]
+// 이름 일부(예: acts27)를 주면 그 이름이 든 사진만 다시 찍고, 성능 기록(perf.json)은 고치지 않는다.
 import * as base from '../../08-versions/verify/cdp.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -49,10 +50,11 @@ const pick = async ({ x, tint, relief }) => {
   if (relief) await js(`__antilego.terrain.setLook({ relief: '${relief}' })`);
   await settle(); await sleep(200);
 };
-const perf = [];
+const perf = [], only = process.argv[2] || '', want = name => name.includes(only);
 try {
   // 1) 네 장의 무대(라이트, 무대 기본값). 패널과 나란히 볼 수 있게 여호수아 10장은 패널 지도도 남긴다.
   for (const [name, chapter] of [['judg13', 'Judg.13'], ['josh10', 'Josh.10'], ['acts27', 'Acts.27'], ['luke10', 'Luke.10']]) {
+    if (!want(`stage-${name}-light`) && !(name === 'josh10' && want('panel-josh10-light'))) continue;
     await load(chapter);
     if (name === 'josh10') { await js('document.getElementById("z-terrain").click()'); await sleep(500); await settle(); await shot('panel-josh10-light'); await js('document.getElementById("z-terrain").click()'); await sleep(500); await settle(); }
     const opened = await openStage();
@@ -60,18 +62,27 @@ try {
     await shot(`stage-${name}-light`);
   }
   // 2) 누가복음 10장: 높이 1·2·3배 × 고도 색 켬·끔, 그리고 1배에서 음영 비교(960×600).
-  await load('Luke.10', { width: 960, height: 600 });
-  await openStage();
-  for (const x of [1, 2, 3]) for (const tint of [false, true]) { await pick({ x, tint }); await shot(`compare-luke10-x${x}-${tint ? 'tint' : 'plain'}`); }
-  await pick({ x: 1, tint: false, relief: 'calm' }); await shot('compare-luke10-x1-plain-calm-shade');
+  if (want('compare-luke10')) {
+    await load('Luke.10', { width: 960, height: 600 });
+    await openStage();
+    for (const x of [1, 2, 3]) for (const tint of [false, true]) { await pick({ x, tint }); await shot(`compare-luke10-x${x}-${tint ? 'tint' : 'plain'}`); }
+    await pick({ x: 1, tint: false, relief: 'calm' }); await shot('compare-luke10-x1-plain-calm-shade');
+  }
   // 3) 좁은 장면(사사기 13장)에서도 같은 비교.
-  await load('Judg.13', { width: 960, height: 600 });
-  await openStage();
-  for (const [x, tint] of [[1, false], [2, true], [3, true]]) { await pick({ x, tint }); await shot(`compare-judg13-x${x}-${tint ? 'tint' : 'plain'}`); }
-  // 4) 다크 테마.
-  for (const [name, chapter] of [['luke10', 'Luke.10'], ['judg13', 'Judg.13']]) { await load(chapter, { theme: 'dark' }); await openStage(); await shot(`stage-${name}-dark`); }
+  if (want('compare-judg13')) {
+    await load('Judg.13', { width: 960, height: 600 });
+    await openStage();
+    for (const [x, tint] of [[1, false], [2, true], [3, true]]) { await pick({ x, tint }); await shot(`compare-judg13-x${x}-${tint ? 'tint' : 'plain'}`); }
+  }
+  // 4) 다크 테마. 그리고 가장 많이 눕힌 화면(78°, 지평선과 자료 범위의 가장자리).
+  for (const [name, chapter] of [['luke10', 'Luke.10'], ['judg13', 'Judg.13'], ['acts27', 'Acts.27']]) {
+    if (!want(`stage-${name}-dark`)) continue;
+    await load(chapter, { theme: 'dark' }); await openStage(); await shot(`stage-${name}-dark`);
+  }
+  if (want('stage-acts27-78')) { await load('Acts.27'); await openStage(); await js('__antilego.terrain.map.jumpTo({ pitch: 78 })'); await settle(); await sleep(200); await shot('stage-acts27-78'); }
   // 5) 모바일 폭(390×844).
   for (const [name, chapter] of [['luke10', 'Luke.10'], ['judg13', 'Judg.13'], ['acts27', 'Acts.27']]) {
+    if (!want(`stage-${name}-mobile`)) continue;
     await load(chapter, { width: 390, height: 844 });
     const opened = await openStage();
     perf.push({ scene: chapter, width: 390, ...opened });
@@ -81,7 +92,7 @@ try {
     perf.at(-1).frameMs = frame;
     await settle(); await shot(`stage-${name}-mobile`);
   }
-  writeFileSync(OUT + 'perf.json', JSON.stringify(perf, null, 1) + '\n');
+  if (!only) writeFileSync(OUT + 'perf.json', JSON.stringify(perf, null, 1) + '\n');
   console.log(JSON.stringify(perf));
   const errors = c.events.filter(e => e.method === 'Runtime.exceptionThrown' || e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error');
   console.log('errors', errors.length);

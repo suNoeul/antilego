@@ -16,7 +16,8 @@
 - **구간 4 (커밋됨)**: 하늘·안개(`sky: true`, `SKY` 라이트·다크), 무대에서만 최대 기울기 78°(`map.setMaxPitch`, 닫을 때 원래 값), 시작 기울기 60°, 방향 돌리기 버튼, "처음 구도".
   검사 `lab.unit.mjs` 36건, `lab.browser.mjs` 49건, `lab.terrain.mjs` 18건.
 - **구간 5 (커밋됨)**: 비교 스크린샷 21장(`shots/`, JPEG)과 성능 기록(`shots/perf.json`), 만드는 스크립트 `verify/shots.mjs`, RESULT.md의 중간 판정·추천 기본값·판정 항목.
-- **멈춘 이유**: 2026-12-24, 사용량 기준(Fable 주간 60%)에 닿았다. 작업 폴더에 커밋되지 않은 변경은 없다. 내가 띄운 미리보기 서버(8771)와 헤드리스 Chrome(9333)은 껐다.
+- **구간 6 (커밋됨, 다른 Worker가 이어받음)**: 범위 밖 가리기(`mask: true`, 레이어 `outside`·`outside-edge`), 카스피해 덮기(`caspianSea()`, 레이어 `caspian`), 광역 장면 45°, 범례의 "자료 범위 밖" 줄,
+  느린 CI 러너에서 실패하던 대기 방식 고침(`stage-driver.mjs`의 `settle()`), `shots.mjs [이름 일부]`.
 - **Mapterhorn 조사 (끝남)**: RESULT.md의 "조사" 절에 모두 적었다. 다시 조사할 필요 없다.
 - **기준선**: 손대기 전 기본 검사는 3,258건 통과(exit 0). `--terrain`은 comparison 44/44, browser 33/33, context-browser 53/54로 **원래부터 1건 실패**한다
   ("mobile: Ps.23 시대 불특정이면 생략"). 남의 파일이라 고치지 않는다. 최종 보고에 적는다.
@@ -34,15 +35,13 @@
 
 ## 남은 일 (이 순서로, 구간마다 전체 검사 뒤 커밋)
 
-### 다음 구간 — 범위 밖 땅이 바다로 보이는 문제 (먼저 할 것)
-- 증상: `shots/stage-acts27-light.jpg`의 왼쪽 위. 광역 장면을 60° 이상 기울이면 `[8,24,50,43]` 밖(북위 43° 위의 이탈리아 북부·발칸 등)이 바다색으로 보이고 경계가 직선이다.
-  `maxBounds`는 위에서 본 화면만 막고, 기울인 화면의 먼 쪽은 범위를 넘는다.
-- 안 A(자료 추가 없음, 작다): 보기(look)에 항목을 하나 더해, 세계 전체에서 범위 상자를 뺀 다각형(구멍 뚫린 Polygon)을 GeoJSON 소스로 넣고 중립색(`--panel-bg`)으로 칠한다.
-  레이어 자리는 `relief`(음영) 위, `regions` 앞. "여기부터는 자료가 없다"로 읽힌다. 새 GeoJSON 소스이므로 raster-dem 다시 읽기 함정과 무관하다.
-- 안 B(구 표시에도 필요): 세계 육지(Natural Earth 1:110m)를 `web/data/lab/stage/`에 두고 `sea` 위, `land` 아래에 깐다. 범위 밖의 땅이 거칠게나마 땅으로 보인다.
-- 어느 쪽이든 `lab.unit.mjs`(기본 보기 불변), `lab.browser.mjs`(닫으면 레이어·소스가 사라지는지)에 검사를 더하고 `shots.mjs`로 사도행전 27장을 다시 찍는다.
+### 구간 7 — 다른 실험 기능을 위한 진입점 (LEAD가 A2의 요청을 전함)
+- 시점 유지: 장이 바뀌면 `fit(false)`가 카메라를 되돌린다. 실험 기능이 자동 맞춤을 잠시 끄고 켜는 선택 사항(예: `terrain.holdView(true|false)`). 기본 동작은 그대로.
+- 덧그리기 진입점: `map.on('error')`가 지형 전체를 내린다. 실험 기능이 자기 소스와 레이어를 안전하게 더하고 빼는 진입점. 오류가 나면 그 덧그림만 버린다. 무대에서도 유지되어야 한다.
+- 클래스 이름 `.terrain-label:not(.is-region)`을 바꾸지 않는다(A2가 CSS로 숨긴다).
+- 사용법은 RESULT.md에 "다른 실험 기능을 위한 진입점" 항목으로 적는다. `lab.unit.mjs`와 `lab.terrain.mjs`에 검사를 넣는다.
 
-### 구간 5 — 광역 장면의 구 표시
+### 구간 8 — 광역 장면의 구 표시
 - `map.setProjection({ type: 'globe' })`. 광역 장면(사도행전 27장처럼 경도 폭이 큰 장)에서만 "구 보기" 버튼을 보인다.
 - 구에서는 3D 지형을 끄는 편이 낫다("terrain is not fully supported on vertical perspective projection" 경고, 안개 미지원). 광역에서는 3D 높이가 어차피 안 보인다.
 - **자료 한계**: 육지(Natural Earth 10m)가 `[8,24,50,43]`으로 잘려 있어 구에서는 네모난 땅만 뜬다. 세계 육지(Natural Earth 1:110m, 퍼블릭 도메인,
@@ -50,6 +49,12 @@
   내려받을 때 User-Agent에 개인 정보를 넣지 않는다(`spikes/01-web-prototype/fetch_geo.sh`의 UA를 그대로 쓰지 말 것).
   `maxBounds`도 풀어야 한다(`map.setMaxBounds(null)`, 닫을 때 복구). 잘린 경계선(`coast` 레이어)이 직선으로 보이는 문제도 있다.
 - 시간이 모자라면: 구 표시는 시험만 하고 "기본으로 쓰지 않는다"는 판단과 근거(스크린샷)를 RESULT.md에 적는 것으로 닫는다.
+
+### 구간 9 — 기존 지형 검사의 실패 한 건
+- `spikes/10-terrain/verify/context-browser.mjs`의 "mobile: Ps.23 시대 불특정이면 생략". 원인을 조사해 낡은 검사면 고치고, 앱의 결함이면 RESULT.md에 제안으로 남긴다. 고친 뒤 `--terrain` 전체를 끝까지 돌린다.
+
+### 구간 10 — 무대의 출처 표기 보완
+- RESULT.md의 보완 문구(범위 안 원천 4곳, Copernicus 면책 문장)를 무대 화면 안에 넣는다. `web/index.html`은 건드리지 않고, 바꿀 줄과 바꾼 뒤의 줄을 RESULT.md에 적는다.
 
 ### 마지막 구간 — 최종 정리
 - RESULT.md의 상태 줄과 진행 표를 고치고, 이 HANDOFF.md를 지운다.

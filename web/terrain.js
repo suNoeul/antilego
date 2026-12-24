@@ -5,10 +5,10 @@ export const TERRAIN_BOUNDS = [8, 24, 50, 43];
 export const MAX_PITCH = 55;
 export const DEM_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
 // 지형을 어떻게 보일지(선택 사항). 기본값은 패널 지도 그대로이며, 무대(?lab=stage)만 바꿔 쓴다.
-export const DEFAULT_LOOK = Object.freeze({ exaggeration: 1, relief: 'calm', tint: false, sky: false });
+export const DEFAULT_LOOK = Object.freeze({ exaggeration: 1, relief: 'calm', tint: false, sky: false, mask: false });
 export const lookOf = look => ({ ...DEFAULT_LOOK,
   exaggeration: [1, 2, 3].includes(Number(look?.exaggeration)) ? Number(look.exaggeration) : 1,
-  relief: look?.relief === 'bold' ? 'bold' : 'calm', tint: look?.tint === true, sky: look?.sky === true });
+  relief: look?.relief === 'bold' ? 'bold' : 'calm', tint: look?.tint === true, sky: look?.sky === true, mask: look?.mask === true });
 // 하늘과 지평선. 많이 기울였을 때(60° 이상) 먼 땅이 안개로 옅어지며 지평선이 생긴다.
 const SKY = {
   light: { 'sky-color': '#c9dbe4', 'horizon-color': '#f1ece0', 'fog-color': '#f3eee3' },
@@ -43,6 +43,41 @@ const tintLayer = colors => ({ id: 'tint', type: 'color-relief', source: 'tint',
   'color-relief-color': ['interpolate', ['linear'], ['elevation'], ...TINT_STOPS[colors.dark ? 'dark' : 'light'].flat()],
   'color-relief-opacity': .75,
 } });
+// 카스피해는 수면이 해수면보다 28m 낮아서, 고도 색만 입히면 '해수면보다 낮은 땅'으로 읽힌다.
+// 육지 자료에서 범위의 북동쪽 모서리에 닿은 물가를 떼어 내 바다색으로 덮는다. 새 자료를 들이지 않고, 그려진 해안선과도 어긋나지 않는다.
+export function caspianSea(land) {
+  const [, , east, north] = TERRAIN_BOUNDS, edge = ([x, y]) => x === east || y === north, seas = [];
+  for (const f of land?.features || []) {
+    const polygons = f.geometry?.type === 'MultiPolygon' ? f.geometry.coordinates : f.geometry?.type === 'Polygon' ? [f.geometry.coordinates] : [];
+    for (const [ring = []] of polygons) for (let i = 0; i < ring.length - 1; i++) {
+      if (!edge(ring[i]) || edge(ring[i + 1])) continue;
+      let j = i + 1;
+      while (j < ring.length && !edge(ring[j]) && ring[j][0] > 46 && ring[j][1] > 36) j++;
+      if (j >= ring.length || !edge(ring[j]) || ring[i][0] < 46 || ring[j][1] < 36) continue;
+      // 물가의 한쪽 끝이 위쪽 변이고 다른 끝이 오른쪽 변이면 모서리를 거쳐 닫는다.
+      const corner = (ring[i][1] === north) !== (ring[j][1] === north) ? [[east, north]] : [];
+      seas.push([[...ring.slice(i, j + 1), ...corner, ring[i]]]);
+    }
+  }
+  return fc(seas.length ? [{ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: seas } }] : []);
+}
+const caspianLayer = colors => ({ id: 'caspian', type: 'fill', source: 'caspian', paint: { 'fill-color': colors.sea } });
+// 육지·강·호수 자료는 TERRAIN_BOUNDS로 잘려 있다. 그 밖은 땅인지 바다인지 그릴 수 없으므로 바다색으로 두지 않고
+// 중립색으로 가린다(세계 전체에서 범위 상자를 뺀 다각형 + 경계선).
+const MASK = { light: { fill: '#e4e0d7', edge: '#b3aa9b' }, dark: { fill: '#151311', edge: '#4d463d' } };
+const outside = () => {
+  const [w, s, e, n] = TERRAIN_BOUNDS, box = [[w, s], [w, n], [e, n], [e, s], [w, s]];
+  return fc([{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [
+    [[-180, -85.0511], [180, -85.0511], [180, 85.0511], [-180, 85.0511], [-180, -85.0511]], box] } },
+  { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: box } }]);
+};
+const maskLayers = colors => {
+  const tone = MASK[colors.dark ? 'dark' : 'light'];
+  // 채움 레이어는 선 도형도 면으로 칠하므로 둘 다 도형 종류를 거른다.
+  const only = type => ['==', ['geometry-type'], type];
+  return [{ id: 'outside', type: 'fill', source: 'outside', filter: only('Polygon'), paint: { 'fill-color': tone.fill, 'fill-antialias': false } },
+    { id: 'outside-edge', type: 'line', source: 'outside', filter: only('LineString'), paint: { 'line-color': tone.edge, 'line-width': 1.2 } }];
+};
 const VENDOR = './vendor/maplibre-gl-5.20.0/';
 const empty = () => ({ type: 'FeatureCollection', features: [] });
 const fc = features => ({ type: 'FeatureCollection', features });
@@ -108,9 +143,9 @@ export function terrainStyle(layers, colors, regions = [], look = DEFAULT_LOOK) 
     version: 8,
     transition: { duration: 0, delay: 0 },
     sources: {
-      elevation: { ...dem }, relief: { ...dem }, ...(look.tint ? { tint: { ...dem } } : {}),
+      elevation: { ...dem }, relief: { ...dem }, ...(look.tint ? { tint: { ...dem }, caspian: geo(caspianSea(layers.land)) } : {}),
       land: geo(layers.land), lakes: geo(layers.lakes), rivers: geo(layers.rivers),
-      regions: geo(regionData(regions)),
+      regions: geo(regionData(regions)), ...(look.mask ? { outside: geo(outside()) } : {}),
     },
     terrain: { source: 'elevation', exaggeration: look.exaggeration },
     ...(look.sky ? { sky: skyOf(colors, look) } : {}),
@@ -119,6 +154,7 @@ export function terrainStyle(layers, colors, regions = [], look = DEFAULT_LOOK) 
       { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': colors.land } },
       ...(look.tint ? [tintLayer(colors)] : []),
       { id: 'relief', type: 'hillshade', source: 'relief', paint: reliefPaint(colors, look) },
+      ...(look.tint ? [caspianLayer(colors)] : []),
       { id: 'regions', type: 'fill', source: 'regions', paint: {
         'fill-color': ['match', ['get', 'tone'], 1, colors.regionFill[1], 2, colors.regionFill[2], colors.regionFill[0]],
       } },
@@ -131,6 +167,7 @@ export function terrainStyle(layers, colors, regions = [], look = DEFAULT_LOOK) 
       { id: 'lake-edge', type: 'line', source: 'lakes', paint: { 'line-color': colors.coast, 'line-width': .5 } },
       { id: 'rivers', type: 'line', source: 'rivers', paint: { 'line-color': colors.river,
         'line-width': ['interpolate', ['linear'], ['zoom'], 5, .5, 11, 1.4] } },
+      ...(look.mask ? maskLayers(colors) : []),
     ],
   };
 }
@@ -413,17 +450,28 @@ class TerrainMap {
     this.map.setTerrain({ source: 'elevation', exaggeration: this.look.exaggeration });
   }
 
-  // 보기를 바꾼다(높이 과장, 음영 세기, 고도 색). 패널 지도는 부르지 않으며, 무대가 닫힐 때 DEFAULT_LOOK으로 되돌린다.
+  // 보기를 바꾼다(높이 과장, 음영 세기, 고도 색, 하늘, 범위 밖 가리기). 패널 지도는 부르지 않으며, 무대가 닫힐 때 DEFAULT_LOOK으로 되돌린다.
   setLook(patch = {}) {
     if (!this.loaded || this.disposed) return this.look;
     const prev = this.look, look = lookOf({ ...prev, ...patch }), colors = palette();
     if (Object.keys(look).every(k => look[k] === prev[k])) return prev;
     this.look = look;
-    if (look.tint && !this.map.getLayer('tint')) {
+    const geo = data => ({ type: 'geojson', data, tolerance: .2 });
+    const drop = (source, ...layers) => { layers.forEach(id => this.map.removeLayer(id)); this.map.removeSource(source); };
+    if (look.tint && !prev.tint) {
       this.map.addSource('tint', demSource());
       this.map.addLayer(tintLayer(colors), 'relief');
+      this.map.addSource('caspian', geo(caspianSea(this.options.layers.land)));
+      this.map.addLayer(caspianLayer(colors), 'regions');
     }
-    if (!look.tint && this.map.getLayer('tint')) { this.map.removeLayer('tint'); this.map.removeSource('tint'); }
+    if (!look.tint && prev.tint) { drop('tint', 'tint'); drop('caspian', 'caspian'); }
+    if (look.mask && !prev.mask) {
+      // 기본 레이어의 맨 위에 놓되, 다른 실험 기능이 더한 레이어는 가리지 않는다.
+      const order = this.map.getLayersOrder(), above = order[order.indexOf('rivers') + 1];
+      this.map.addSource('outside', geo(outside()));
+      maskLayers(colors).forEach(layer => this.map.addLayer(layer, above));
+    }
+    if (!look.mask && prev.mask) drop('outside', 'outside', 'outside-edge');
     if (look.sky !== prev.sky) this.map.setSky(skyOf(colors, look));
     if (look.relief !== prev.relief) {
       for (const [key, value] of Object.entries(reliefPaint(colors, look))) this.map.setPaintProperty('relief', key, value);
@@ -431,6 +479,11 @@ class TerrainMap {
     // 지형을 다시 걸어 드레이프한 색상 텍스처를 새로 그린다. null을 거치지 않으므로 받아 둔 DEM을 다시 요청하지 않는다.
     this.map.setTerrain({ source: 'elevation', exaggeration: look.exaggeration });
     return look;
+  }
+  // 자료 범위 밖이 화면에 들어왔는지(범례용). 보이는 땅은 볼록한 사각형이라 네 모서리를 감싼 범위만 보면 된다.
+  seesOutside() {
+    const [w, s, e, n] = TERRAIN_BOUNDS, b = this.map.getBounds();
+    return b.getWest() < w - .01 || b.getSouth() < s - .01 || b.getEast() > e + .01 || b.getNorth() > n + .01;
   }
   // 지금 테마의 고도 색 눈금(범례용).
   tintStops() { return TINT_STOPS[palette().dark ? 'dark' : 'light']; }
