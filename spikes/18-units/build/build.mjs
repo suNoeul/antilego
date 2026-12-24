@@ -10,13 +10,14 @@ import { loadAll, findCandidates } from './survey.mjs';
 import { toMarks } from './marks.mjs';
 import { UNITS, NOTES, SOURCES } from '../dict/units.mjs';
 
+export const VERSIONS = ['krv'];                        // 표시 데이터가 있는 역본
 export const OUT = join(ROOT, 'web/data/lab/units');
 const round = q => (typeof q === 'number' && !Number.isInteger(q) ? Number(q.toFixed(6)) : q);
 
 export function dictJson() {
   const units = Object.fromEntries(Object.entries(UNITS).map(([k, { why, ...u }]) => [k, { ...u, src: u.src.filter(x => x !== 'bible') }]));
   const sources = Object.fromEntries(Object.entries(SOURCES).filter(([k]) => k !== 'bible').map(([k, s]) => [k, s.label]));
-  return { units, notes: NOTES, sources };
+  return { versions: VERSIONS, units, notes: NOTES, sources };
 }
 
 export function marksJson(marks) {
@@ -32,7 +33,7 @@ export function marksJson(marks) {
 
 // 사람이 차이를 읽을 수 있게 장마다 한 줄로 적는다.
 const lines = obj => '{\n' + Object.entries(obj).map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v)}`).join(',\n') + '\n}\n';
-const dictText = d => '{\n' + Object.entries(d).map(([k, v]) => `${JSON.stringify(k)}:${lines(v).trimEnd()}`).join(',\n') + '\n}\n';
+const dictText = d => '{\n' + Object.entries(d).map(([k, v]) => `${JSON.stringify(k)}:${Array.isArray(v) ? JSON.stringify(v) : lines(v).trimEnd()}`).join(',\n') + '\n}\n';
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   if (!existsSync(RAW.kjv) || !existsSync(RAW.bsb)) { console.error('data/raw/ 에 KJV·BSB 원본이 없다. bash spikes/08-versions/fetch_versions.sh'); process.exit(1); }

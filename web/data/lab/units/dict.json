@@ -1,4 +1,5 @@
 {
+"versions":["krv"],
 "units":{
 "cubit":{"says":["자"],"orig":["간"],"name":"규빗","kind":"length","lo":0.447,"hi":0.523,"text":"팔꿈치에서 가운뎃손가락 끝까지의 길이입니다.","src":["isbe","bsb"]},
 "cubitLong":{"says":["척"],"name":"긴 규빗","one":"긴 규빗은","kind":"length","lo":0.523,"hi":0.533,"text":"보통 규빗에 손바닥 넓이를 더한 길이입니다(겔 40:5).","src":["isbe","bsb"]},
