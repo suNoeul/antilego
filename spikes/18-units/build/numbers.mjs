@@ -52,7 +52,7 @@ export function parseKoNumber(src) {
 const isNumToken = t => SINO_RE.test(t) || parseNative(t) != null;
 const BOUNDARY = /[\s,.;:·()'"“”‘’]/;
 // "반" 뒤에 와도 되는 글자(조사·어미). "반석", "반드시" 같은 다른 낱말을 수로 읽지 않으려는 것이다.
-const HALF_TAIL = /^(?:$|[\s,.;:)]|이[요라며니고]|을|은|과|씩|으로|에|되|쯤|가)/;
+const HALF_TAIL = /^(?:$|[\s,.;:)]|이[\s요라며니고]|을|은|과|씩|으로|에|되|쯤|가)/;
 const FRAC_RE = new RegExp(`^(의)? ?([${SINO_CHARS}]+)분(?:지|의)? ?([${SINO_CHARS}]+)`);
 const AFTER_TAIL = '(?=$|[\\s,.;:)]|[을를이가에은는과와씩])';
 

@@ -19,15 +19,19 @@ const T = '(?=$|[\\s,.;:)]|[이을를은는과와의에도로씩라니요가인�
 
 export const FORMS = [
   // ── 길이 ──
-  { id: '규빗', unit: 'cubit', re: /규빗/g, strong: ['H0520', 'H0521', 'G4083'], kjv: /\bcubits?\b/i, bsb: /\bcubits?\b/i, except: ['Judg.3.16'] },
+  { id: '규빗', unit: 'cubit', re: /규빗(?! 한 뼘)/g, strong: ['H0520', 'H0521', 'G4083'], kjv: /\bcubits?\b/i, bsb: /\bcubits?\b/i, except: ['Judg.3.16'],
+    fixed: { 'Num.35.4': [{ note: 'num35' }] } },
+  // 한 뼘은 반 규빗이다. 둘을 이어 하나로 셈한다
+  { id: '여섯 규빗 한 뼘', unit: 'cubit', re: /여섯 규빗 한 뼘/g, strong: ['H0520', 'H2239'], only: ['1Sam.17.4'], whole: true, fixed: { '1Sam.17.4': [{ qty: 6.5, note: 'goliath' }] } },
   // 에스겔의 척은 한 규빗에 손바닥 넓이를 더한 긴 규빗이다(겔 40:5, 43:13)
   { id: '척', unit: 'cubitLong', re: new RegExp(`(?<=[${NUM}반] ?)척(?![량수])`, 'g'), strong: ['H0520'], kjv: /\bcubits?\b/i, bsb: /\bcubits?\b/i,
     books: ['Ezek'], strict: true, except: ['Ezek.45.2'],
-    allow: { 'Ezek.47.4': '47:3의 "일천척"(규빗)을 되풀이한 말이다', 'Ezek.47.5': '47:3의 "일천척"(규빗)을 되풀이한 말이다' } },
+    allow: { 'Ezek.47.4': '47:3의 "일천척"(규빗)을 되풀이한 말이다', 'Ezek.47.5': '47:3의 "일천척"(규빗)을 되풀이한 말이다' },
+    fixed: { 'Ezek.40.14': [{ note: 'ezek40' }] } },
   { id: '오십척(겔 45:2)', unit: 'cubitLong', re: /(?<=오십)척/g, strong: ['H0520'], only: ['Ezek.45.2'] },
   { id: '자', unit: 'cubit', re: /(?<=한 )자(?=나 )/g, strong: ['G4083'], only: ['Matt.6.27', 'Luke.12.25'] },
   { id: '간', unit: 'cubit', re: /오십 간(?=쯤)/g, strong: ['G4083'], only: ['John.21.8'], whole: true, fixed: { 'John.21.8': [{ qty: 200 }] } },
-  { id: '뼘', unit: 'span', re: /뼘/g, strong: ['H2239'], kjv: /\bspan\b/i, bsb: /\bspan\b/i },
+  { id: '뼘', unit: 'span', re: /(?<!규빗 한 )뼘/g, strong: ['H2239'], kjv: /\bspan\b/i, bsb: /\bspan\b/i },
   { id: '손바닥 넓이', unit: 'handbreadth', re: /손바닥 ?넓이|손 ?넓이/g, strong: ['H2947', 'H2948'], kjv: /hand ?breadth/i, bsb: /handbreadth/i },
   { id: '사지놓이', unit: 'finger', re: /사지 ?놓이/g, strong: ['H0676'], only: ['Jer.52.21'], whole: true, fixed: { 'Jer.52.21': [{ qty: 4 }] } },
   { id: '장대', unit: 'reed', re: new RegExp(`(?<=[한두세네${NUM}] )장대`, 'g'), strong: ['H7070'], books: ['Ezek'], strict: true },
@@ -44,16 +48,17 @@ export const FORMS = [
   { id: '살 한 바탕', unit: 'bowshot', re: /살 한 바탕(?=쯤)/g, kjv: /bowshot/i, bsb: /bowshot/i, only: ['Gen.21.16'], whole: true },
 
   // ── 넓이 ──
-  { id: '반일경', unit: 'yoke', re: /반일경 지단/g, strong: ['H6776'], only: ['1Sam.14.14'], whole: true, fixed: { '1Sam.14.14': [{ qty: 0.5 }] } },
+  { id: '반일경', unit: 'yoke', re: /반일경 지단/g, strong: ['H6776'], only: ['1Sam.14.14'], whole: true, fixed: { '1Sam.14.14': [{ qty: 0.5, note: 'halfday' }] } },
   { id: '열흘갈이', unit: 'yoke', re: /열흘갈이/g, strong: ['H6776'], only: ['Isa.5.10'], whole: true, fixed: { 'Isa.5.10': [{ qty: 10 }] } },
 
   // ── 무게 ──
-  { id: '세겔', unit: 'shekel', re: /세겔(?:중)?/g, strong: ['H8255', 'H1235', 'G1323', 'G4715'], kjv: /\bshekels?\b/i, bsb: /\bshekels?\b/i,
+  { id: '성소의 세겔', unit: 'shekelHoly', re: /성소[의에] 세겔/g, strong: ['H8255'], whole: true },
+  { id: '세겔', unit: 'shekel', re: /(?<!성소[의에] )세겔(?:중)?/g, strong: ['H8255', 'H1235', 'G1323', 'G4715'], kjv: /\bshekels?\b/i, bsb: /\bshekels?\b/i,
     fixed: { 'Matt.17.24': [{ unit: 'didrachma', qty: null }, { unit: 'didrachma', qty: null }], 'Matt.17.27': [{ unit: 'stater', qty: null }] } },
   { id: '게라', unit: 'gerah', re: new RegExp(`${B}게라${T}`, 'g'), strong: ['H1626'], strict: true },
   { id: '베가', unit: 'beka', re: new RegExp(`${B}베가${T}`, 'g'), strong: ['H1235'], strict: true },
   { id: '마네', unit: 'maneh', re: new RegExp(`${B}마네${T}`, 'g'), strong: ['H4488'], strict: true,
-    fixed: { 'Ezek.45.12': [{ unit: 'manehEzek' }] } },
+    fixed: { 'Ezek.45.12': [{ unit: 'manehEzek' }], '1Kgs.10.17': [{ note: 'shield' }] } },
   { id: '달란트', unit: 'talent', re: /달란트/g, strong: ['H3603', 'H3604', 'G5007', 'G5006'], kjv: /\btalents?\b/i, bsb: /\btalents?\b/i,
     unitIn: { Matt: 'talentMoney' } },
   { id: '근', unit: 'litra', re: /(?<=[한백] )근(?=을|쯤)/g, strong: ['G3046'], only: ['John.12.3', 'John.19.39'] },
