@@ -2,16 +2,17 @@
 //   node spikes/21-core-cli-mcp/verify/lab.unit.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderScene, clampView, BASE_VIEW } from '../../../web/map.js';
 import { regionLabels } from '../../../web/region-labels.js';
 import { createCore, buildScene, indexEras, eraOf, drawScene, distanceKm, directionOf, relation, InputError } from '../core.mjs';
-import { SvgNode, withSvgDocument } from '../svg-dom.mjs';
+import { SvgNode, node, serialize, withSvgDocument } from '../svg-dom.mjs';
 import { readThemes, themeOf } from '../theme.mjs';
 import { findUnsettled } from '../build-unsettled.mjs';
+import { MODERN, startServer } from './mcp-client.mjs';
 import { parseXml, all } from './xml.mjs';
 
 const root = new URL('../../../', import.meta.url);
@@ -153,6 +154,9 @@ for (const theme of ['light', 'dark']) for (const name of ['--sea', '--land', '-
 // ---------------------------------------------------------------------------
 // 5. SVG — 모든 장을 그려 본다
 // ---------------------------------------------------------------------------
+const odd = parseXml(serialize(node('text', { a: `"<&>'\n` }, `<b> & 'c' \u0000가`)));
+equal([odd.attrs.a, odd.text], [`"<&>'\n`, `<b> & 'c' 가`], '특수 글자를 XML 로 내보내기');
+for (const bad of ['<a>', '<a></b>', '<a b=1/>', '<a b="1" b="2"/>', '<a>&</a>', '<a>&nbsp;</a>', '<a/><b/>', '<a b="<"/>']) assert.throws(() => parseXml(bad), /XML/, `검사용 해석기가 거절: ${bad}`);
 const number = n => Number(n);
 function inspect(r, label) {
   const svg = parseXml(r.svg);
@@ -283,7 +287,115 @@ try {
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 
 // ---------------------------------------------------------------------------
-// 8. 바깥 자료를 쓰지 않는다
+// 8. MCP 서버 — 실제 프로세스와 주고받는 왕복 시험
+// ---------------------------------------------------------------------------
+const NAMES = ['render_passage_map', 'list_places', 'describe_scene'], INLINE = { maxChars: 24000 };
+const failure = r => [r.error?.code, 'result' in r];
+// 세 도구를 불러 코어의 결과와 맞춰 본다. 새 규격과 옛 규격에서 똑같이 돌린다.
+async function roundTrip(call, era) {
+  for (const [args, options] of [[{ passage: 'Josh.10' }, {}], [{ passage: 'Acts.27', theme: 'dark' }, { theme: 'dark' }],
+    [{ passage: '사사기 13장', place: 'a08174b', width: 640, height: 360, version: null }, { place: 'a08174b', height: 360 }]]) {
+    const { result } = await call('render_passage_map', args), map = core.render(args.passage, { ...options, ...INLINE });
+    equal([result.content.map(c => c.type), result.content[1].text, 'isError' in result], [['text', 'text'], map.svg, false], `${era} render ${args.passage}`);
+    ok(parseXml(result.content[1].text).tag === 'svg' && result.content[0].text.startsWith(`${map.title} 지도`) && map.notes.every(n => result.content[0].text.includes(n)), `${era} 그림의 설명`);
+  }
+  const { result: list } = await call('list_places', { passage: 'Ezek.28', version: 'kjv' });
+  equal(list.structuredContent, core.listPlaces('Ezek.28', { version: 'kjv' }), `${era} list_places`);
+  equal(JSON.parse(list.content[0].text), list.structuredContent, `${era} 구조화된 결과와 같은 글`);
+  const { result: said } = await call('describe_scene', { passage: 'Josh.10', place: 'aede336' });
+  equal(said.content, [{ type: 'text', text: core.describe('Josh.10', { place: 'aede336' }).text }], `${era} describe_scene`);
+  // 모델이 읽고 고칠 수 있는 오류는 규격 오류가 아니라 도구의 답으로 돌려준다.
+  for (const [name, args, why] of [['render_passage_map', { passage: 'Josh.99' }, /99장이 없습니다/], ['render_passage_map', {}, /필요한 인자가 없습니다: passage/],
+    ['render_passage_map', { passage: 'Josh.10', size: 3 }, /모르는 인자입니다: size/], ['render_passage_map', { passage: 'Josh.10', width: '640' }, /integer/],
+    ['render_passage_map', { passage: 'Josh.10', place: '에덴' }, /나오지 않는 지명/], ['list_places', { passage: 'Josh.10', version: 'esv' }, /온라인 전용/],
+    ['describe_scene', { passage: 'Josh 10:12' }, /한 장만/], ['describe_scene', { passage: 'Josh\u2028.99' }, /99장이 없습니다/]]) {
+    const { result } = await call(name, args);
+    ok(result.isError === true && result.content.length === 1 && why.test(result.content[0].text), `${era} ${name} ${JSON.stringify(args)}`);
+  }
+}
+
+// 새 규격(2026-07-28): 준비 과정 없이 요청마다 판을 적는다.
+{
+  const s = startServer({ flags: readOnly });
+  const { result: found } = await s.modern('server/discover');
+  equal([found.resultType, found.supportedVersions, found.capabilities, found.cacheScope, found.ttlMs > 0, found._meta['io.modelcontextprotocol/serverInfo'].name],
+    ['complete', [MODERN], { tools: {} }, 'public', true, 'antilego'], 'server/discover');
+  const { result: listed } = await s.modern('tools/list');
+  equal([listed.resultType, listed.tools.map(t => t.name), listed.cacheScope, listed.ttlMs > 0], ['complete', NAMES, 'public', true], 'tools/list');
+  for (const t of listed.tools) {
+    ok(t.inputSchema.type === 'object' && t.inputSchema.required.includes('passage') && t.inputSchema.additionalProperties === false && t.annotations.readOnlyHint === true && !('run' in t), `${t.name} 의 정의`);
+    ok(t.description.length < 1024 && Object.keys(t.inputSchema.properties).every(k => /^[a-z]+$/.test(k)), `${t.name} 의 설명과 인자 이름`);
+  }
+  ok(found.instructions.length < 2048 && /이동 경로/.test(found.instructions) && /출처/.test(found.instructions), '서버의 안내');
+  await roundTrip(async (name, args) => {
+    const r = await s.modern('tools/call', { name, arguments: args });
+    assert.ok(r.result.resultType === 'complete' && r.result._meta['io.modelcontextprotocol/serverInfo'], '새 규격의 결과 모양');
+    return r;
+  }, '새 규격');
+  equal(failure(await s.modern('tools/call', { name: 'draw_route', arguments: {} })), [-32602, false], '없는 도구');
+  equal(failure(await s.modern('tools/call', { name: 'list_places', arguments: ['Josh.10'] })), [-32602, false], '모양이 틀린 인자');
+  equal(failure(await s.modern('tools/list', { cursor: 'x' })), [-32602, false], '낸 적 없는 cursor');
+  for (const method of ['resources/list', 'ping', 'toString', 'subscriptions/listen']) equal(failure(await s.modern(method)), [-32601, false], `없는 메서드 ${method}`);
+  const old = await s.modern('tools/list', {}, '1900-01-01');
+  equal([old.error.code, old.error.data], [-32022, { supported: [MODERN], requested: '1900-01-01' }], '모르는 판');
+  equal(failure(await s.request('tools/list')), [-32602, false], '판을 적지 않은 요청');
+  equal(failure(await s.request('tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': MODERN } })), [-32602, false], '클라이언트의 능력을 적지 않은 요청');
+  equal(await s.close(), { code: 0, stderr: '', rest: [], partial: '' }, '입력이 닫히면 조용히 끝남');
+}
+// 옛 규격: initialize 로 시작한다.
+for (const [asked, agreed] of [['2025-11-25', '2025-11-25'], ['2025-06-18', '2025-06-18'], ['2024-11-05', '2025-11-25']]) {
+  const s = startServer({ flags: readOnly });
+  equal((await s.request('ping')).result, {}, 'initialize 앞의 ping');
+  const { result } = await s.request('initialize', { protocolVersion: asked, capabilities: {}, clientInfo: { name: 'check', version: '1' } });
+  equal([result.protocolVersion, result.capabilities, result.serverInfo.name, 'resultType' in result], [agreed, { tools: {} }, 'antilego', false], `initialize ${asked}`);
+  s.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');                    // 알림에는 답하지 않는다: 다음 답은 tools/list 의 것
+  const { result: listed } = await s.request('tools/list');
+  equal([Object.keys(listed), listed.tools.map(t => t.name)], [['tools'], NAMES], '옛 규격의 tools/list');
+  if (asked === '2025-11-25') await roundTrip((name, args) => s.request('tools/call', { name, arguments: args }), '옛 규격');
+  equal(failure(await s.request('resources/list')), [-32601, false], '옛 규격의 없는 메서드');
+  equal((await s.modern('tools/list')).result.resultType, 'complete', '같은 프로세스에서 새 규격도 받음');
+  equal((await s.close()).code, 0, '끝내기');
+}
+// 줄 단위 주고받기: 잘못된 줄에도 멈추지 않고, 조각난 입력을 이어 붙인다.
+{
+  const s = startServer({ flags: readOnly }), ping = id => JSON.stringify({ jsonrpc: '2.0', id, method: 'ping' });
+  s.write('{oops\n'); const broken = await s.next();
+  equal([broken.error.code, 'id' in broken], [-32700, false], 'JSON 이 아님');
+  for (const [line, code] of [[`[${ping(1)}]`, -32600], ['{"jsonrpc":"2.0","id":null,"method":"ping"}', -32600], ['{"id":1,"method":"ping"}', -32600], ['7', -32600], ['{"jsonrpc":"2.0","id":1}', -32600], ['{"jsonrpc":"2.0","id":1,"method":"ping","params":[]}', -32602]]) {
+    s.write(line + '\n'); equal((await s.next()).error.code, code, line);
+  }
+  s.write(`\n\r\n{"jsonrpc":"2.0","id":9,"result":{}}\n{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":9}}\n${ping('가')}\r\n${ping('나')}\n`);
+  equal([(await s.next()).id, (await s.next()).id], ['가', '나'], '빈 줄 · 응답 · 알림에는 답하지 않고, 한 번에 온 두 요청에 차례로 답함');
+  const bytes = Buffer.from(ping('다라') + '\n'), cut = bytes.indexOf(Buffer.from('라')) + 1;
+  s.write(bytes.subarray(0, cut)); await new Promise(r => setTimeout(r, 30)); s.write(bytes.subarray(cut));
+  equal((await s.next()).id, '다라', '글자 가운데서 끊긴 입력');
+  s.write(ping('끝'));                                                                    // 줄바꿈 없이 입력이 닫힘
+  equal(await s.close(), { code: 0, stderr: '', rest: [{ jsonrpc: '2.0', id: '끝', result: {} }], partial: '' }, '남은 줄까지 답하고 끝남');
+}
+// --save-dir: 켰을 때만 파일을 쓴다. 이미 있는 다른 파일은 덮어쓰지 않는다.
+const saveDir = mkdtempSync(join(tmpdir(), 'antilego-mcp-'));
+try {
+  const s = startServer({ args: ['--save-dir', saveDir] });
+  const call = async args => (await s.modern('tools/call', { name: 'render_passage_map', arguments: args })).result;
+  equal((await s.modern('tools/list')).result.tools.map(t => t.annotations.readOnlyHint), [false, true, true], '저장하는 도구는 읽기 전용이 아니라고 밝힘');
+  const first = await call({ passage: 'Judg.13', place: '소라' }), file = join(saveDir, 'Judg.13-krv-a08174b-light-640x480.svg');
+  equal([first.content[1].type, first.content[1].mimeType, fileURLToPath(first.content[1].uri), first.content[0].text.includes(file)], ['resource_link', 'image/svg+xml', file, true], '파일의 자리');
+  equal(readFileSync(file, 'utf8'), core.render('Judg.13', { place: 'a08174b' }).svg, '저장한 그림은 줄이지 않음');
+  await call({ passage: 'Judg.13', place: 'a08174b' });
+  equal(readdirSync(saveDir).length, 1, '같은 그림은 다시 만들지 않음');
+  writeFileSync(file, '손으로 고친 그림');
+  await call({ passage: 'Judg.13', place: 'a08174b' });
+  equal([readFileSync(file, 'utf8'), readdirSync(saveDir).length], ['손으로 고친 그림', 2], '고친 파일은 덮어쓰지 않음');
+  rmSync(saveDir, { recursive: true });
+  const lost = await call({ passage: 'Josh.10' });
+  ok(lost.isError && /저장하지 못했습니다/.test(lost.content[0].text), '폴더가 사라졌을 때');
+  equal((await s.close()).code, 0, '끝내기');
+} finally { rmSync(saveDir, { recursive: true, force: true }); }
+const refused = startServer({ args: ['--save-dir', join(saveDir, 'none')] }), why = await refused.close();
+ok(why.code === 2 && /폴더가 없습니다/.test(why.stderr) && why.rest.length === 0, '없는 폴더로는 시작하지 않음');
+
+// ---------------------------------------------------------------------------
+// 9. 바깥 자료를 쓰지 않는다
 // ---------------------------------------------------------------------------
 for (const file of readdirSync(dir).filter(f => f.endsWith('.mjs'))) {
   const src = readFileSync(new URL(file, dir), 'utf8');
