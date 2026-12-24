@@ -1,6 +1,8 @@
 // 기존 CDP 드라이버 재사용 + 모든 외부 요청 로컬 대체. 라이브 API 호출 금지.
 import * as base from '../../08-versions/verify/cdp.mjs';
 import { basename, join } from 'node:path';
+// 검사용 web/ 서버 주소. run.mjs가 빈 포트를 골라 WEB_ORIGIN으로 넘긴다(직접 실행하면 8765).
+const ORIGIN = process.env.WEB_ORIGIN || 'http://127.0.0.1:8765';
 export { evalJs, clickSel, tapSel, metrics, goTo, sleep, type } from '../../08-versions/verify/cdp.mjs';
 
 const mocks = new WeakMap();
@@ -11,7 +13,7 @@ export async function connect() {
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   await cdp.send('Page.enable');
   await cdp.send('Page.navigate', { url: 'about:blank' });
-  await cdp.send('Storage.clearDataForOrigin', { origin: 'http://127.0.0.1:8765', storageTypes: 'all' });
+  await cdp.send('Storage.clearDataForOrigin', { origin: ORIGIN, storageTypes: 'all' });
   cdp.on(async m => {
     if (m.method !== 'Fetch.requestPaused') return;
     const { requestId, request } = m.params;

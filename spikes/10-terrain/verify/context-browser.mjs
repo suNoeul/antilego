@@ -1,6 +1,8 @@
-// 전용 Chrome 9222 + web/ 서버 8765. 지도 타일만 실제 네트워크, 외부 폰트/API는 대체.
+// 전용 Chrome 9222 + web/ 서버(WEB_ORIGIN, 기본 8765). 지도 타일만 실제 네트워크, 외부 폰트/API는 대체.
 import { connect, evalJs, sleep, metrics, clickSel, shot } from '../../07-picker-verse-nav/verify/cdp.mjs';
 import { join } from 'node:path';
+// 검사용 web/ 서버 주소. run.mjs가 빈 포트를 골라 WEB_ORIGIN으로 넘긴다(직접 실행하면 8765).
+const ORIGIN = process.env.WEB_ORIGIN || 'http://127.0.0.1:8765';
 const c = await connect(Number(process.env.CDP_PORT || 9222)), failures = [];
 let count = 0, blockEra = false;
 const js = code => evalJs(c, code);
@@ -26,12 +28,12 @@ try {
   await c.send('Runtime.enable'); await c.send('Page.enable');
   await c.send('Fetch.enable',{patterns:[{urlPattern:'https://*'},{urlPattern:'*/eras.json*'}]});
   await c.send('Page.navigate',{url:'about:blank'});
-  await c.send('Storage.clearDataForOrigin',{origin:'http://127.0.0.1:8765',storageTypes:'all'});
+  await c.send('Storage.clearDataForOrigin',{origin:ORIGIN,storageTypes:'all'});
   await c.send('Runtime.discardConsoleEntries'); c.events.length=0;
   for (const mobile of [false,true]) {
     const tag=mobile?'mobile':'desktop';
     await metrics(c,{width:mobile?390:1400,height:mobile?844:950,mobile});
-    await c.send('Page.navigate',{url:'http://127.0.0.1:8765/#Judg.13/a08174b'});
+    await c.send('Page.navigate',{url:ORIGIN + '/#Judg.13/a08174b'});
     await wait('window.__antilego?.state.data');
     await js(`if(document.documentElement.dataset.theme!=='light') document.getElementById('btn-theme').click(); __antilego.setEraLayer(false); if(!${mobile}) __antilego.setPanelW(640);`);
     if (!await js('return __antilego.state.open')) await clickSel(c,'#btn-map');

@@ -129,7 +129,7 @@ node spikes/11-reading-context/verify/run.mjs --terrain
 node spikes/11-reading-context/build.mjs
 ```
 
-8765 포트의 기존 서버는 같은 프로젝트인지 확인 후 재사용하고 종료하지 않는다.
+검사 전용 서버는 빈 포트에 직접 띄운다(2026-12-24 변경: 8765 고정을 풀었다. `ANTILEGO_WEB_PORT`로 고정할 수 있고, 주소는 `WEB_ORIGIN`으로 각 검사에 넘긴다).
 서버가 없으면 검사 중에만 로컬 정적 서버를 열고 종료한다.
 
 ## 남은 확인

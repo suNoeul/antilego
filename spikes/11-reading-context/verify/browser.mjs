@@ -1,4 +1,6 @@
 import { connect, evalJs, clickSel, metrics, sleep, mockFetch, clearMocks, shot } from '../../09-a11y-esv/verify/cdp.mjs';
+// 검사용 web/ 서버 주소. run.mjs가 빈 포트를 골라 WEB_ORIGIN으로 넘긴다(직접 실행하면 8765).
+const ORIGIN = process.env.WEB_ORIGIN || 'http://127.0.0.1:8765';
 const c = await connect(), failures = []; let count = 0;
 const js = code => evalJs(c, code);
 const check = (value, label) => { count++; console.log(`${value ? 'PASS' : 'FAIL'} | ${label}`); if (!value) failures.push(label); };
@@ -13,7 +15,7 @@ try {
   for (const mobile of [false, true]) {
     const tag = mobile ? 'mobile' : 'desktop';
     await metrics(c, { width: mobile ? 390 : 1400, height: mobile ? 844 : 950, mobile });
-    await c.send('Page.navigate', { url: 'http://127.0.0.1:8765/?map=simple#Judg.13/a08174b' });
+    await c.send('Page.navigate', { url: ORIGIN + '/?map=simple#Judg.13/a08174b' });
     await until('window.__antilego?.state.data?.chapter === 13');
     await js("localStorage.clear(); if(document.documentElement.dataset.theme!=='light') document.getElementById('btn-theme').click(); if(!__antilego.state.open) __antilego.setPanel(true);");
     await sleep(300); // 실제 포인터를 보내기 전에 패널 열림 전환을 마친다.
@@ -70,7 +72,7 @@ try {
   }
   // 색인 실패는 본문·선택에 영향을 주지 않고 같은 자리에서 재시도한다.
   await mockFetch(c, '*place-refs.json*', () => ({ status: 503, body: {} }));
-  await c.send('Page.navigate', { url: 'http://127.0.0.1:8765/?map=simple#Judg.13/a08174b' });
+  await c.send('Page.navigate', { url: ORIGIN + '/?map=simple#Judg.13/a08174b' });
   await until('window.__antilego?.state.data'); await js('if(!__antilego.state.open) __antilego.setPanel(true)');
   await sleep(300);
   await clickSel(c, '.context-more summary'); await until('document.querySelector(".other-references").textContent.includes("다시 시도")');

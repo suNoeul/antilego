@@ -28,23 +28,22 @@ if (process.argv.includes('--unit')) process.exit(0);
 
 let server, chrome, profile;
 try {
-  // 8765에서 이미 실행 중인 로컬 미리보기는 파일이 같은 경우에만 재사용하고 종료하지 않는다.
-  const existing = await fetch('http://127.0.0.1:8765/app.js', { signal: AbortSignal.timeout(1000) }).catch(() => null);
-  if (existing) {
-    if (await existing.text() !== await readFile(join(web, 'app.js'), 'utf8')) throw new Error('8765 포트에 다른 프로젝트가 실행 중입니다.');
-  } else {
-    server = createServer(async (req, res) => {
-      try {
-        const path = resolve(web, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
-        if (path !== web && !path.startsWith(web + sep)) { res.writeHead(403).end(); return; }
-        const target = path === web ? join(web, 'index.html') : path;
-        const body = await readFile(target);
-        res.setHeader('Content-Type', ({'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'})[extname(target)] || 'application/octet-stream');
-        res.setHeader('Cache-Control', 'no-store'); res.end(body);
-      } catch { res.writeHead(404).end(); }
-    });
-    await new Promise((done, fail) => { server.once('error', fail); server.listen(8765, '127.0.0.1', done); });
-  }
+  // 검사 전용 web/ 서버를 빈 포트에 직접 띄운다. 다른 프로젝트나 다른 작업 폴더의 미리보기와 겹치지 않는다.
+  // 포트를 고정해야 하면 ANTILEGO_WEB_PORT로 지정한다. 주소는 WEB_ORIGIN으로 각 검사에 넘긴다.
+  server = createServer(async (req, res) => {
+    try {
+      const path = resolve(web, '.' + decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
+      if (path !== web && !path.startsWith(web + sep)) { res.writeHead(403).end(); return; }
+      const target = path === web ? join(web, 'index.html') : path;
+      const body = await readFile(target);
+      res.setHeader('Content-Type', ({'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'})[extname(target)] || 'application/octet-stream');
+      res.setHeader('Cache-Control', 'no-store'); res.end(body);
+    } catch { res.writeHead(404).end(); }
+  });
+  const webPort = Number(process.env.ANTILEGO_WEB_PORT || 0);
+  await new Promise((done, fail) => { server.once('error', fail); server.listen(webPort, '127.0.0.1', done); });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  console.log(`\nWEB ${origin}`);
   const candidates = [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].filter(Boolean);
   let executable;
@@ -66,7 +65,7 @@ try {
     await sleep(100);
   }
   if (!ready) throw new Error('전용 Chrome 준비 시간 초과');
-  const env = { ...process.env, CDP_PORT: String(port) };
+  const env = { ...process.env, CDP_PORT: String(port), WEB_ORIGIN: origin };
   if (process.argv.includes('--terrain')) {
     for (const suite of ['comparison', 'browser', 'context-browser']) await run(`spikes/10-terrain/verify/${suite}.mjs`, [], env);
   } else {

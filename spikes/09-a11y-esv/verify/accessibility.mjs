@@ -1,4 +1,6 @@
 import { connect, evalJs, clickSel, key, metrics, goTo, sleep, mockFetch, shot } from './cdp.mjs';
+// 검사용 web/ 서버 주소. run.mjs가 빈 포트를 골라 WEB_ORIGIN으로 넘긴다(직접 실행하면 8765).
+const ORIGIN = process.env.WEB_ORIGIN || 'http://127.0.0.1:8765';
 
 const cdp = await connect();
 const errors = [], failures = [];
@@ -44,7 +46,7 @@ async function tabCycle(expected) {
 
 try {
   await metrics(cdp, { width: 1400, height: 900 });
-  await goTo(cdp, 'http://127.0.0.1:8765/?ver=krv#Judg.9');
+  await goTo(cdp, ORIGIN + '/?ver=krv#Judg.9');
   await js(`localStorage.clear(); localStorage.setItem('theme','light');`);
   await cdp.send('Page.reload', { ignoreCache: true });
   await until('window.__antilego?.state.data');
