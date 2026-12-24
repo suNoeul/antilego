@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SAMSON } from '../../../web/reading-context.js';
 import { computeEvidence, classify, serialize, RAW_PATH, EVIDENCE_PATH, THRESHOLD } from '../build-evidence.mjs';
+import { numbersText, buildView } from '../../../web/lab/journey/map.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const json = path => JSON.parse(readFileSync(root + path, 'utf8'));
@@ -118,6 +119,18 @@ if (existsSync(RAW_PATH)) {
 } else {
   equal(Object.keys(evidence.places).sort(),
     [...new Set(index.journeys.flatMap(j => json(DIR + j.id + '.json').scenes.map(s => s.place)))].sort(), '좌표 근거가 쓰인 장소를 빠짐없이 담음');
+}
+
+// 지도에 올릴 곳과 순서 선 (web/lab/journey/map.js 의 순수 계산)
+equal([numbersText([1]), numbersText([1, 8]), numbersText([2, 3]), numbersText([1, 4, 5, 6])], ['1', '1·8', '2·3', '1·4–6'], '번호 묶기');
+for (const entry of index.journeys) {
+  const j = json(DIR + entry.id + '.json'), view = buildView(j, places);
+  const plotted = j.scenes.map((s, n) => [s, n]).filter(([s]) => s.map !== 'none');
+  equal(view.stops.map(s => s.place), [...new Set(plotted.map(([s]) => s.place))], `${entry.id}: 지도 표시는 위치가 확정된 곳만, 한 곳에 하나`);
+  equal(view.stops.flatMap(s => s.scenes).sort((a, b) => a - b), plotted.map(([, n]) => n), `${entry.id}: 표시의 번호가 장면 번호와 같음`);
+  ok(view.legs.every(l => l.from !== l.to && j.scenes[l.at].place === view.stops[l.to].place && j.scenes[l.at].map !== 'none'), `${entry.id}: 선은 지도에 올라간 장면끼리만 이음`);
+  equal(view.legs.map(l => l.at), [...view.legs.map(l => l.at)].sort((a, b) => a - b), `${entry.id}: 선의 순서가 장면 순서`);
+  ok(view.stops.every(s => s.lon === places[s.place].lon && s.lat === places[s.place].lat), `${entry.id}: 좌표는 places.json 그대로`);
 }
 
 // 딸린 모듈 문법 (run.mjs 는 web/lab/*.js 만 본다)
