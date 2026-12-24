@@ -35,6 +35,30 @@ try {
   check(await js('return __antilegoLabs.started.join() === "sample" && __antilegoLabs.requested.join() === "sample,no-such-lab"'),
     '없는 이름은 건너뛰고 잘못된 이름은 요청하지 않음');
   check(await js('return document.querySelectorAll("#verses .verse").length > 0'), '실험 기능 실패에도 본문 유지');
+  // 4) 공용 표시 도우미(web/lab/annotate.js): 본문 글자를 바꾸지 않고, 지명 버튼과 먼저 붙은 표시를 건드리지 않는다.
+  const res = await js(`
+    const m = await import('/lab/annotate.js');
+    const p = document.querySelector('.verse[data-v="2"]');           // 삿 13:2 "소라 땅에 단 지파의 가족 중 마노아라…"
+    const before = m.verseText(p).text, places = p.querySelectorAll('button.place').length;
+    const word = '마노아', at = m.findAll(before, word);
+    const mk = () => Object.assign(document.createElement('button'), { type: 'button' });
+    const first = m.annotate(p, at, mk, 'probe');
+    const again = m.annotate(p, at, mk, 'other');                       // 같은 자리에 다시 → 건너뜀
+    const place = p.querySelector('button.place');
+    const pt = place.textContent, ps = before.indexOf(pt);
+    const cross = m.annotate(p, [{ s: Math.max(0, ps - 1), e: ps + pt.length }], mk, 'probe');  // 지명과 겹침 → 건너뜀
+    const mid = { text: m.verseText(p).text, marks: p.querySelectorAll('.lab-mark').length,
+      markText: p.querySelector('.lab-mark')?.textContent, named: p.querySelector('.lab-mark')?.dataset.labMark };
+    m.unannotate(p, 'probe');
+    return { found: at.length, applied: first.applied.length, again: again.skipped.length, cross: cross.skipped.length,
+      same: mid.text === before, marks: mid.marks, markText: mid.markText, named: mid.named, word,
+      places: p.querySelectorAll('button.place').length === places,
+      restored: m.verseText(p).text === before && !p.querySelector('.lab-mark') };
+  `);
+  check(res.found >= 1 && res.applied === res.found && res.marks === res.found && res.markText === res.word && res.named === 'probe', '낱말에 표시를 붙임');
+  check(res.same, '표시를 붙여도 본문 글자는 그대로');
+  check(res.again === res.found && res.cross === 1 && res.places, '먼저 붙은 표시·지명과 겹치면 건너뜀');
+  check(res.restored, '표시를 걷으면 원래대로');
   const errors = c.events.filter(e => e.method === 'Runtime.exceptionThrown' || e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error');
   check(errors.length === 0, `JS 예외·console.error ${errors.length}건`);
   if (errors.length) console.log(JSON.stringify(errors).slice(0, 2000));

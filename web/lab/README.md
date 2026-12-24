@@ -17,7 +17,10 @@
   - `lab.has(name)`: 다른 실험 기능이 함께 켜졌는지 확인한다.
 - 시작된 실험 기능은 `<html data-lab="이름 이름">`과 `window.__antilegoLabs`에 남는다.
 - 본문은 `#verses` 안의 `p.verse[data-v]`다. 본문 글자를 바꾸지 않는다(개역한글 동일성유지).
-  낱말에 표시를 붙일 때는 `chapter` 알림 뒤에 텍스트 노드를 감싸는 방식으로 하고, 기존 `button.place`는 건드리지 않는다.
+  낱말에 표시를 붙일 때는 `chapter` 알림 뒤에 공용 도우미 `web/lab/annotate.js`를 쓴다
+  (`verseText(p)`, `annotate(p, ranges, make, 이름)`, `unannotate(root, 이름)`, `findAll(text, word)`).
+  이 도우미는 본문 글자를 그대로 두고, 기존 `button.place`와 먼저 붙은 표시(`.lab-mark`)를 건드리지 않으며, 겹치는 구간은 건너뛴다.
+  여러 실험 기능을 함께 켰을 때 서로의 표시를 깨지 않게 하려는 것이므로, 텍스트 노드를 직접 감싸지 않는다.
 - 실험 기능이 실패해도 읽기 화면은 그대로 동작해야 한다. `console.error`를 남기지 않는다.
 - 무거운 라이브러리는 실제로 열 때만 `import()`한다. 버전을 고정해 `web/vendor/`에 두고 라이선스를 RESULT.md에 적는다.
 - `app.js`, `index.html`, `styles.css`를 고쳐야 하면 가장 작게 고치고 RESULT.md에 이유를 적는다.
