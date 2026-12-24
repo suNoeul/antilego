@@ -2,53 +2,71 @@
  {
   "scene": "Judg.13",
   "width": 1280,
-  "ms": 2407,
-  "requests": 42,
-  "panelRequests": 7
- },
- {
-  "scene": "Josh.10",
-  "width": 1280,
-  "ms": 2551,
-  "requests": 43,
-  "panelRequests": 14
- },
- {
-  "scene": "Acts.27",
-  "width": 1280,
-  "ms": 2340,
-  "requests": 32,
-  "panelRequests": 4
- },
- {
-  "scene": "Luke.10",
-  "width": 1280,
-  "ms": 3028,
+  "ms": 770,
+  "msMin": 745,
+  "msMax": 1468,
   "requests": 47,
-  "panelRequests": 6
- },
- {
-  "scene": "Luke.10",
-  "width": 390,
-  "ms": 2590,
-  "requests": 27,
-  "panelRequests": 6,
-  "frameMs": 16.3
- },
- {
-  "scene": "Judg.13",
-  "width": 390,
-  "ms": 1989,
-  "requests": 18,
   "panelRequests": 7,
   "frameMs": 16.3
  },
  {
+  "scene": "Josh.10",
+  "width": 1280,
+  "ms": 689,
+  "msMin": 651,
+  "msMax": 819,
+  "requests": 46,
+  "panelRequests": 9,
+  "frameMs": 16.4
+ },
+ {
+  "scene": "Acts.27",
+  "width": 1280,
+  "ms": 652,
+  "msMin": 524,
+  "msMax": 670,
+  "requests": 29,
+  "panelRequests": 4,
+  "frameMs": 16.3
+ },
+ {
+  "scene": "Luke.10",
+  "width": 1280,
+  "ms": 886,
+  "msMin": 766,
+  "msMax": 1020,
+  "requests": 51,
+  "panelRequests": 6,
+  "frameMs": 16.4
+ },
+ {
+  "scene": "Luke.10",
+  "width": 390,
+  "ms": 602,
+  "msMin": 523,
+  "msMax": 765,
+  "requests": 27,
+  "panelRequests": 6,
+  "frameMs": 16.4
+ },
+ {
+  "scene": "Judg.13",
+  "width": 390,
+  "ms": 718,
+  "msMin": 514,
+  "msMax": 1106,
+  "requests": 23,
+  "panelRequests": 7,
+  "frameMs": 16.4
+ },
+ {
   "scene": "Acts.27",
   "width": 390,
-  "ms": 723,
-  "requests": 19,
+  "ms": 526,
+  "msMin": 515,
+  "msMax": 702,
+  "requests": 15,
   "panelRequests": 4,
-  "frameMs": 16.4
+  "frameMs": 16.3
  }
 ]

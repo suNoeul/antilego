@@ -1,6 +1,6 @@
 // 지도 무대(?lab=stage): 실제 지형 타일이 필요한 검사. `run.mjs --terrain`일 때만 돈다(인터넷 필요).
 import * as base from '../../08-versions/verify/cdp.mjs';
-import { colorsAt, nearColor, preset, settle as settleMap } from './stage-driver.mjs';
+import { colorsAt, key, nearColor, preset, settle as settleMap } from './stage-driver.mjs';
 const { evalJs, sleep, clickSel, metrics } = base;
 const ORIGIN = process.env.WEB_ORIGIN || 'http://127.0.0.1:8765';
 const c = await base.connect(Number(process.env.CDP_PORT || 9222)), failures = []; let count = 0;
@@ -94,6 +94,27 @@ try {
   await until('__antilego.state.data?.chapter === 28 && __antilego.terrain.key === "Acts.28/"');
   check(await settle() && await js('const m = __antilego.terrain.map, p = m.getCenter(); return Math.abs(p.lng - 25) < 1e-6 && Math.abs(p.lat - 37) < 1e-6 && Math.abs(m.getZoom() - 6.2) < 1e-6 && __antilego.terrain.holdView(false, "probe") === false'),
     '시점 유지를 켜면 장이 바뀌어도 카메라가 그대로');
+  // 지시서의 네 장면(실제 타일): 지명을 하나 고르고 읽던 자리에서 열었다가 Esc로 닫으면 모두 그대로 돌아온다.
+  const seat = () => js(`const m = __antilego.terrain.map, p = m.getCenter(); return { cam: [p.lng, p.lat, m.getZoom(), m.getPitch(), m.getBearing()],
+    rest: [scrollY, document.getElementById('panel').scrollTop, location.hash, __antilego.state.sel || null, history.length].join('|') }`);
+  for (const [chapter, tilt] of [['Judg.13', 60], ['Josh.10', 60], ['Acts.27', 45], ['Luke.10', 60]]) {
+    await c.send('Page.navigate', { url: 'about:blank' }); await sleep(100);
+    await c.send('Page.navigate', { url: `${ORIGIN}/?lab=stage#${chapter}` });
+    await until(`window.__antilego?.state.data?.chapter === ${chapter.split('.')[1]}`);
+    await js('__antilego.setPanel(true)'); await until('__antilego.terrainActive()'); await settle();
+    await js('__antilegoStage.open()'); await settle();
+    const whole = await js('return __antilego.terrain.map.getZoom()');
+    await js('__antilegoStage.close()'); await settle();
+    await js(`location.hash = '#${chapter}/' + document.querySelector('.terrain-label[data-place]').dataset.place`); await until('__antilego.state.sel'); await settle();
+    await js('window.scrollTo(0, 160)'); await sleep(100);
+    const sat = await seat();
+    await clickSel(c, '#stage-open');
+    const drawn = await settle(), [pitch, zoom] = await js('const m = __antilego.terrain.map; return document.getElementById("stage").open ? [m.getPitch(), m.getZoom()] : [-1, -1]');
+    await key(c, 'Escape'); await settle();
+    const back = await seat();
+    check(drawn && Math.abs(pitch - tilt) < .01 && Math.abs(zoom - whole) < .01 && await js('return !document.getElementById("stage").open') && sat.rest === back.rest && sat.cam.every((v, i) => Math.abs(v - back.cam[i]) < 1e-6),
+      `${chapter}: 지명을 골라도 무대는 장면 전체(배율 ${zoom.toFixed(1)})를 ${tilt}°로 열고, 닫으면 읽던 자리(${back.rest.split('|')[2]}, 스크롤 ${back.rest.split('|')[0]}) 그대로`);
+  }
   const errors = c.events.filter(e => e.method === 'Runtime.exceptionThrown' || e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error');
   check(errors.length === 0, `JS 예외·console.error ${errors.length}건`);
   if (errors.length) console.log(JSON.stringify(errors).slice(0, 2000));

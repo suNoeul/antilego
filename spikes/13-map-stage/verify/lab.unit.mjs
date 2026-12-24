@@ -80,7 +80,7 @@ class FakeMap {
     this.sources = new Map(Object.entries(style.sources)); this.layers = style.layers.map(l => l.id); }
   fire(type, e = {}) { (this.fns[type] || []).forEach(fn => fn(e)); }
   getCanvas() { return { setAttribute() {} }; }
-  fitBounds() { this.fits++; }
+  fitBounds(bounds) { this.fits++; this.bounds = bounds; }
   getSource(id) { const map = this; return this.sources.has(id) ? { setData(d) { if (d === 'bad') map.fire('error', { error: new Error('bad data') }); } } : undefined; }
   getLayer(id) { return this.layers.includes(id) ? { id } : undefined; }
   addSource(id, s) { if (s.bad) this.fire('error', { error: new Error('bad source') }); else this.sources.set(id, s); }
@@ -101,6 +101,11 @@ check(t.holdView(true, 'a') && fitsOn('Judg.15/') === 0, '시점 유지를 켜�
 t.holdView(true, 'b');
 check(t.holdView(false, 'a') === true && fitsOn('Judg.16/') === 0, '다른 기능이 쥐고 있으면 풀리지 않음');
 check(t.holdView(false, 'b') === false && fitsOn('Judg.17/') === 1, '모두 놓으면 다시 자동으로 맞춤');
+// 고른 지명이 있을 때의 맞춤: 패널은 예전처럼 그 지명에, 무대는 장면 전체에 맞춘다.
+t.scene = { ...scene(), focus: ['a'], others: ['b', 'c'], places: { a: { lon: 35, lat: 32 }, b: { lon: 36, lat: 33 }, c: { lon: 30, lat: 31 } } };
+const covered = opts => { t.fit(false, opts); const [[w, s], [e, n]] = t.map.bounds; return Object.values(t.scene.places).filter(p => p.lon > w && p.lon < e && p.lat > s && p.lat < n).length; };
+check(covered() === 1 && covered({ whole: true }) === 3, '기본은 고른 지명에, whole이면 장면 전체에 맞춤');
+t.scene = scene();
 const seen = [], spec = (extra = {}) => ({ sources: { 'x-a': {} }, layers: [{ id: 'x-l', source: 'x-a' }], onError: e => seen.push(e.message), ...extra });
 const baseLayers = t.map.layers.join(), baseSources = [...t.map.sources.keys()].join();
 const clean = () => t.map.layers.join() === baseLayers && [...t.map.sources.keys()].join() === baseSources;

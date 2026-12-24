@@ -117,11 +117,12 @@ export async function init(app, lab) {
 
   const tiltOf = map => (map.getZoom() < WIDE_ZOOM ? WIDE_TILT : TILT);
   // 장면 범위를 큰 화면에 다시 맞춘 뒤 기울인다. 움직임 줄이기 설정이면 바로 옮긴다.
+  // 고른 지명이 있어도 장면 전체를 보여 준다. 이웃한 산과 성이 함께 보여야 그 자리가 읽힌다(확대는 고른 지명 쪽으로 다가간다).
   // refit=false: 다른 실험 기능이 카메라를 쥐고 있을 때(terrain.holdView). 보던 곳과 방향은 두고 기울이기만 한다.
   function frame(animate = true, refit = true) {
     const t = live();
     if (!t) return;
-    if (refit) t.fit(false);
+    if (refit) t.fit(false, { whole: true });
     t.map.easeTo({ pitch: tiltOf(t.map), ...(refit ? { bearing: 0 } : {}), duration: animate && !reducedMotion() ? 500 : 0 });
   }
 

@@ -208,7 +208,9 @@ try {
     await until('__antilego.state.data?.chapter === 27 && __antilego.terrain.key === "Acts.27/"');
     check(await spot() !== '25,37,6.2' && await js('return document.querySelectorAll(".terrain-label:not(.is-region)[data-place]").length > 5'), '놓으면 다시 장의 범위로 맞추고, 지명 표지의 클래스 이름은 그대로');
     await wide('dark');
+    await js('location.hash = "#Acts.27/" + document.querySelector(".terrain-label[data-place]").dataset.place'); await until('__antilego.state.sel'); await settle();
     await js('__antilegoStage.open()'); await settle();
+    check(await js('const m = __antilego.terrain.map; return m.getZoom() < 5.5 && Math.abs(m.getPitch() - 45) < .01 && document.querySelectorAll("#stage .terrain-label.is-focus").length === 1'), '지명을 고른 채 열어도 장면 전체를 보여 주고 고른 지명만 강조');
     [beyond, caspian] = await colorsAt(c, [[24, 46.5], [49.3, 42]]);
     check(nearColor(beyond, [21, 19, 17]) && nearColor(caspian, [29, 42, 48]), `다크 테마에서도 같은 구분 (${beyond} / ${caspian})`);
 

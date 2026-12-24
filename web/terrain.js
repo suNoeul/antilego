@@ -424,8 +424,10 @@ export class TerrainMap {
       visible.filter(m => !m.region).map(m => [m.x - 6, m.y - 6, m.x + 6, m.y + 6])), visible);
   }
 
-  fit(animate = true) {
-    this.map.fitBounds(sceneBounds(this.scene), {
+  // whole: 고른 지명이 있어도 그 장의 장면 전체에 맞춘다(무대). 기본은 고른 지명에 맞춘다.
+  fit(animate = true, { whole = false } = {}) {
+    const { focus = [], others = [] } = this.scene;
+    this.map.fitBounds(sceneBounds(whole ? { ...this.scene, focus: [], others: [...focus, ...others] } : this.scene), {
       padding: { top: 42, bottom: 60, left: 35, right: 35 }, maxZoom: 12,
       pitch: 0, bearing: 0, duration: animate && !reducedMotion() ? 300 : 0,
     });
