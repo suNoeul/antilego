@@ -8,7 +8,7 @@
 입력
   data/raw/stepbible/TIPNR.txt             git 에 없음. Spike 00 의 fetch.sh 가 받는다
   web/data/krv/books/*/*.json              배포본 본문과 지명 구간 (읽기만 한다)
-  data/derived/people.ko.overrides.json    사람이 고친 것. 항목마다 근거 구절이 있다
+  data/derived/people.ko.overrides.json    본문을 읽고 고친 것. 항목마다 근거 구절이 있다
 출력
   data/derived/people.ko.json              인물 · 이름 표기 · 절별 표시 위치 · 통계
 
@@ -137,6 +137,7 @@ def build_forms(people):
 
 
 JOSA_PENALTY = 0.05
+BOUNDARY_SIM = 0.80     # 같은 자리의 다른 읽기를 "이 이름일 수도 있다"고 볼 닮음
 _SIM_CACHE = {}
 SIM_CACHE_FILE = WORK / "simcache.pickle"      # data/raw 아래라 git 에 들어가지 않는다
 
@@ -190,6 +191,48 @@ def choose(form, vindex):
             form.choice[ref] = (best[1], best[2])
 
 
+def simple_id(pid):
+    """TIPNR 이 동명이인을 나누려고 붙인 끝 글자를 뗀 번호 (H8096H -> H8096). 같은 원어 이름이면 같다."""
+    return re.match(r"[HG]\d+", pid).group()
+
+
+def settle_boundaries(named, vindex):
+    """`시므이요`는 시므+이요 로도, 시므이+요 로도 읽힌다. 소리만으로는 갈리지 않는 이런 자리는
+    **같은 원어 이름이 다른 절에서 한 가지로만 읽히는 꼴**(`시므이가`)을 따른다.
+    돌려주는 값: 어느 쪽도 다른 절의 증거가 없는 자리 [(절, 고른 표기, 다른 표기, 이름꼴)]
+    """
+    def readings(f, ref, surface):
+        """같은 자리에서 시작하는, 이 이름으로 읽을 수 있는 다른 표기들."""
+        sims, out = _SIM_CACHE[tuple(f.variants)], set()
+        text = vindex.verses[ref]["text"]
+        for o in vindex.cands(ref)[surface]:
+            for e in vindex._starts[ref][o.s]:
+                alt = text[o.s:e]
+                if e != o.e and sims.get(alt, 0) >= BOUNDARY_SIM:
+                    out.add(alt)
+        return out
+
+    firm, open_ = defaultdict(Counter), []
+    for f in named:
+        for ref, (surface, sim) in f.choice.items():
+            if sim < BOUNDARY_SIM:
+                continue
+            alts = readings(f, ref, surface)
+            if alts:
+                open_.append((f, ref, surface, alts))
+            else:
+                firm[simple_id(f.pid)][surface] += 1
+    unsettled = []
+    for f, ref, surface, alts in open_:
+        seen = firm.get(simple_id(f.pid), {})
+        best = max(alts | {surface}, key=lambda x: (seen.get(x, 0), x == surface))
+        if not seen.get(best):
+            unsettled.append((ref, surface, "/".join(sorted(alts)), f))
+        elif best != surface:
+            f.choice[ref] = (best, _SIM_CACHE[tuple(f.variants)][best])
+    return unsettled
+
+
 def syllables(surface):
     return sum(1 for ch in surface if policy.is_hangul(ch))
 
@@ -198,15 +241,17 @@ def syllables(surface):
 
 def load_overrides():
     if not OVERRIDES.exists():
-        return {"names": [], "scopes": [], "verses": []}
+        return {"names": [], "scopes": [], "verses": [], "parents": []}
     ov = json.loads(OVERRIDES.read_text(encoding="utf-8"))
-    for key in ("names", "scopes", "verses"):
+    for key in ("names", "scopes", "verses", "parents"):
         for item in ov.get(key, []):
             ev = item.get("evidence")
             assert ev and isinstance(ev, list) and all(isinstance(x, str) for x in ev), \
                 f"오버라이드에 근거 구절이 없습니다: {item}"
             assert item.get("note"), f"오버라이드에 설명이 없습니다: {item}"
-    return {k: ov.get(k, []) for k in ("names", "scopes", "verses")}
+    for item in ov.get("scopes", []):
+        assert ("only" in item) != ("except" in item), f"범위는 only 와 except 중 하나만 씁니다: {item}"
+    return {k: ov.get(k, []) for k in ("names", "scopes", "verses", "parents")}
 
 
 def parse_range(spec):
@@ -219,6 +264,61 @@ def parse_range(spec):
         return (book, ch, vs)
     a, _, b = spec.partition("-")
     return key(a, False), key(b or a, True)
+
+
+# ============================================================ 표시 다듬기
+
+def add_supplied(marks, claimed, precision, vindex, verses, in_scope, longer_name, group_word):
+    """원문은 `그`라고만 한 곳에 개역한글이 이름을 보태어 적은 자리 (삿 6:12 `기드온에게 나타나`).
+    TIPNR 의 절 목록은 원문을 따르므로 이 자리가 빠져 있다. 그 장에서 그 표기가 가리키는 사람이
+    **한 명뿐일 때만** 같은 사람으로 표시한다. 자료에는 다섯째 칸 1 로 따로 적어 둔다.
+    TIPNR 이 그 절에서 이미 누군가의 이름으로 설명한 낱말(claimed)은 건드리지 않는다.
+    돌려주는 값: [(절, 표기, pid)]
+    """
+    by_chapter = defaultdict(lambda: defaultdict(set))
+    fi_of = {}
+    for ref, ms in marks.items():
+        for s, e, pid, fi, _ in ms:
+            surface = verses[ref]["text"][s:e]
+            by_chapter[ref.rsplit(".", 1)[0]][surface].add(pid)
+            fi_of.setdefault((pid, surface), fi)
+    added = []
+    for ref, v in verses.items():
+        known = by_chapter.get(ref.rsplit(".", 1)[0])
+        if not known:
+            continue
+        c = vindex.cands(ref) or {}
+        ms = marks.get(ref, [])
+        for surface in sorted(c.keys() & known.keys(), key=lambda x: (-len(x), x)):
+            if len(known[surface]) != 1 or surface in claimed[ref] or surface in policy.NEVER_MARK:
+                continue
+            if precision.get(surface, (1, 0))[0] < policy.PRECISION_MIN:
+                continue                      # `우리`(사람 이름이기도 하다) 같은 낱말은 보태지 않는다
+            (pid,) = known[surface]
+            if not in_scope(pid, surface, ref) or syllables(surface) < 2:
+                continue
+            for o in c[surface]:
+                if o.in_place or any(o.s < e and s < o.e for s, e, *_ in ms) or \
+                        longer_name(ref.rsplit(".", 1)[0], o, surface) or group_word(v["text"], o):
+                    continue
+                ms = sorted(ms + [(o.s, o.e, pid, fi_of[(pid, surface)], 1)])
+                added.append((ref, surface, pid))
+        if ms:
+            marks[ref] = ms
+    return added
+
+
+def merge_adjacent(marks, verses):
+    """`시몬 베드로`, `본디오 빌라도`처럼 한 사람의 이름이 나란히 있으면 한 표시로 합친다."""
+    for ref, ms in marks.items():
+        text, out = verses[ref]["text"], []
+        for m in ms:
+            if out and out[-1][2] == m[2] and text[out[-1][1]:m[0]] == " ":
+                a = out.pop()
+                out.append((a[0], m[1], a[2], (a[3], m[3]), a[4] and m[4]))
+            else:
+                out.append(m)
+        marks[ref] = out
 
 
 # ============================================================ 본 처리
@@ -238,6 +338,7 @@ def run(report=False):
     # ---- 1. 절마다 가장 닮은 표기
     for f in named:
         choose(f, vindex)
+    unsettled = settle_boundaries(named, vindex)
 
     # 인물이 아닌 TIPNR 항목(지명·신 이름 등)도 같은 방식으로 표기를 찾아 둔다.
     # 인물 표시에는 쓰지 않고, "이 낱말은 이름으로 설명된다"를 세는 데만 쓴다.
@@ -262,14 +363,11 @@ def run(report=False):
             forced[item["id"]].append((item["ko"], item.get("en")))
         elif item["cat"] == "suppress":
             suppressed_names.append((item["id"], item.get("en"), item.get("ko")))
+    hidden = set()                  # (pid, fi, 절) — 이름인 것은 맞지만 보여주지 않기로 한 자리
     for f in named:
         for pid, en, ko in suppressed_names:
             if f.pid == pid and (en is None or en in f.names):
-                if ko is None:
-                    f.excl = f.excl or ("override", "오버라이드로 숨김")
-                else:
-                    for ref in [r for r, (s, _) in f.choice.items() if s == ko]:
-                        del f.choice[ref]
+                hidden.update((f.pid, f.fi, ref) for ref, (s, _) in f.choice.items() if ko is None or s == ko)
         for ko, en in forced.get(f.pid, []):
             if en is not None and en not in f.names:
                 continue
@@ -337,20 +435,29 @@ def run(report=False):
             if (f.kind != "PERSON" and sim >= policy.T_AUTO) or f.status.get(ref) == "ok":
                 lexicon.add(surface)
 
-    # ---- 오버라이드: 범위 · 절
-    scopes = defaultdict(list)
-    for item in ov["scopes"]:
-        scopes[item["id"]].extend(parse_range(r) for r in item["only"])
-    verse_ov = defaultdict(list)
-    for item in ov["verses"]:
-        verse_ov[item["ref"]].append(item)
+    def stands_alone(long, n):
+        """긴 표기가 `앞 n글자 + 조사`로는 읽히지 않는 자리가 한 번이라도 있는가."""
+        return any(o.s + n not in vindex._starts[ref][o.s]
+                   for ref in explained[long] for o in vindex.cands(ref).get(long, ()))
+    for surface in sorted(lexicon, key=len):         # 이름+조사 꼴(`이스할의`)이 섞여 들어온 것을 걷어 낸다
+        if any(surface[:n] in lexicon and policy.tail_ok(surface[n:]) and not stands_alone(surface, n)
+               for n in range(2, len(surface))):
+            lexicon.discard(surface)
 
-    def in_scope(pid, ref):
-        rs = scopes.get(pid)
-        if not rs:
-            return True
+    # ---- 오버라이드: 범위 · 절
+    scopes = defaultdict(list)       # pid -> [(표기 또는 None, 안쪽만인가, [(시작, 끝), …])]
+    for item in ov["scopes"]:
+        inside = "only" in item
+        scopes[item["id"]].append((item.get("ko"), inside,
+                                   [parse_range(r) for r in item["only" if inside else "except"]]))
+    verse_ov = {(item["ref"], item["ko"]): item for item in ov["verses"]}
+
+    def in_scope(pid, surface, ref):
         k = tipnr.ref_key(ref)
-        return any(a <= k <= b for a, b in rs)
+        for ko, inside, ranges in scopes.get(pid, ()):
+            if (ko is None or ko == surface) and any(a <= k <= b for a, b in ranges) != inside:
+                return False
+        return True
 
     # ---- 4. 절마다 표시 위치
     by_verse = defaultdict(list)
@@ -358,79 +465,125 @@ def run(report=False):
         if f.excl:
             continue
         for ref in f.choice:
-            if f.status[ref] == "ok":
+            if (f.pid, f.fi, ref) in hidden:
+                f.status[ref] = "override-hidden"
+            elif f.status[ref] == "ok":
                 by_verse[ref].append(f)
 
-    marks = {}                       # 절 -> [(s, e, pid, fi)]
+    marks = {}                       # 절 -> [(s, e, pid, fi, 보탠 이름인가)]
     unit_result = {}                 # (pid, fi, 절) -> 판정
     conflicts = []
-    for ref, fs in by_verse.items():
+    used_ov = set()
+
+    long_at = defaultdict(set)       # 절 또는 장 -> TIPNR 이 거기 있다고 한 이름 표기
+    for surface in lexicon:
+        for ref in explained[surface]:
+            long_at[ref].add(surface)
+            long_at[ref.rsplit(".", 1)[0]].add(surface)
+
+    def longer_name(where, o, surface):
+        """더 긴 이름의 앞부분인가. 그 긴 이름이 그 절에 있다고 TIPNR 이 말할 때만 그렇게 본다
+        (`엘리가`는 삼상 1장에서는 엘리+가, 삼하 23:25 에서는 사람 이름 엘리가)."""
+        return any((surface + o.tail[:j]) in long_at[where] and policy.tail_ok(o.tail[j:])
+                   for j in range(1, len(o.tail) + 1))
+
+    def group_word(text, o):
+        return not o.tail and text[o.tok_e:o.tok_e + 1] == " " and \
+            text[o.tok_e + 1:].startswith(policy.GROUP_NEXT)
+
+    # TIPNR 의 절 목록에 빠진 자리를 사람이 채운 것 (cat add). 그 사람의 첫 이름꼴로 적는다
+    first_form = {}
+    for f in named:
+        first_form.setdefault(f.pid, f)
+    added_here = defaultdict(list)
+    for (ref, surface), item in verse_ov.items():
+        if item["cat"] == "add":
+            added_here[ref].append((surface, item["ids"]))
+
+    for ref in sorted(set(by_verse) | set(added_here), key=tipnr.ref_key):
+        fs = by_verse.get(ref, [])
         text = verses[ref]["text"]
         c = vindex.cands(ref)
-        claims = defaultdict(dict)   # 표기 -> {pid: Form}
+        claims = defaultdict(lambda: defaultdict(list))   # 표기 -> {pid: [Form, …]}
         for f in fs:
-            claims[f.choice[ref][0]].setdefault(f.pid, f)
-        spans = []
+            claims[f.choice[ref][0]][f.pid].append(f)
+        spans = []                   # (자리, 표기, [Form, …], 사람이 정한 자리인가)
         for surface, owners in claims.items():
+            def note(result, pids=None):
+                for pid, lst in owners.items():
+                    if pids is None or pid in pids:
+                        for f in lst:
+                            unit_result.setdefault((f.pid, f.fi, ref), result)
             if surface in policy.NEVER_MARK:
-                for f in owners.values():
-                    unit_result[(f.pid, f.fi, ref)] = "never"
+                note("never")
                 continue
-            fixed = [it for it in verse_ov.get(ref, []) if it.get("ko") == surface]
-            if fixed and fixed[0]["cat"] == "suppress":
-                for f in owners.values():
-                    unit_result[(f.pid, f.fi, ref)] = "override-hidden"
-                continue
-            occs = c[surface]
-            if len(owners) > 1:
-                if fixed and fixed[0]["cat"] == "assign" and len(fixed[0]["ids"]) == len(occs):
-                    for o, pid in zip(occs, fixed[0]["ids"]):
-                        if pid and pid in owners:
-                            spans.append((o, surface, owners[pid]))
+            occs, fixed = c[surface], verse_ov.get((ref, surface))
+            if fixed:
+                used_ov.add((ref, surface))
+                if fixed["cat"] == "suppress":
+                    note("override-hidden")
                     continue
-                conflicts.append((ref, surface, sorted(owners), len(occs)))
-                for f in owners.values():
-                    unit_result[(f.pid, f.fi, ref)] = "homonym"
+                ids = fixed["ids"]
+                assert len(ids) == len(occs), f"{ref} {surface}: 자리 {len(occs)}곳, 지정 {len(ids)}개"
+                assert all(i is None or i in owners for i in ids), f"{ref} {surface}: 그 절에 없는 인물 {ids}"
+                for o, pid in zip(occs, ids):
+                    if pid:
+                        spans.append((o, surface, owners[pid], True))
+                note("override-hidden", set(owners) - set(ids))
                 continue
-            (f,) = owners.values()
-            for o in occs:
-                spans.append((o, surface, f))
+            if len(owners) > 1:
+                conflicts.append((ref, surface, sorted(owners), len(occs)))
+                note("homonym")
+                continue
+            (lst,) = owners.values()
+            spans.extend((o, surface, lst, False) for o in occs)
+        for surface, ids in added_here[ref]:
+            occs = c[surface]
+            assert surface not in claims and len(ids) == len(occs), f"{ref} {surface}: 더할 자리가 맞지 않습니다"
+            used_ov.add((ref, surface))
+            spans.extend((o, surface, [first_form[pid]], True) for o, pid in zip(occs, ids) if pid)
         # 자리별 거르기
         kept = []
-        for o, surface, f in spans:
-            key = (f.pid, f.fi, ref)
-            if o.in_place:
-                unit_result.setdefault(key, "place")
+        for o, surface, lst, sure in spans:
+            pid = lst[0].pid
+            why = ("place" if o.in_place else
+                   None if sure else
+                   "scope" if not in_scope(pid, surface, ref) else
+                   "longer-name" if longer_name(ref, o, surface) else
+                   "group" if group_word(text, o) else None)
+            if why:
+                for f in lst:
+                    unit_result.setdefault((pid, f.fi, ref), why)
                 continue
-            if not in_scope(f.pid, ref):
-                unit_result.setdefault(key, "scope")
-                continue
-            longer = False
-            for j in range(1, len(o.tail) + 1):
-                if (surface + o.tail[:j]) in lexicon and policy.tail_ok(o.tail[j:]):
-                    longer = True
-                    break
-            if longer:
-                unit_result.setdefault(key, "longer-name")
-                continue
-            if not o.tail and text[o.tok_e:o.tok_e + 1] == " " and \
-                    text[o.tok_e + 1:].startswith(policy.GROUP_NEXT):
-                unit_result.setdefault(key, "group")
-                continue
-            kept.append((o, surface, f))
+            kept.append((o, surface, lst))
         # 겹치면 긴 쪽
         kept.sort(key=lambda t: (-(t[0].e - t[0].s), t[0].s))
         taken = []
-        for o, surface, f in kept:
-            key = (f.pid, f.fi, ref)
+        for o, surface, lst in kept:
             clash = [t for t in taken if o.s < t[0].e and t[0].s < o.e]
-            if clash:
-                unit_result.setdefault(key, "overlap")
-                continue
-            taken.append((o, surface, f))
-            unit_result[key] = "linked"
+            same = clash and all(t[2][0].pid == lst[0].pid for t in clash)
+            for f in lst:
+                key = (f.pid, f.fi, ref)
+                if not clash or same:
+                    unit_result[key] = "linked"
+                else:
+                    unit_result.setdefault(key, "overlap")
+            if not clash:
+                taken.append((o, surface, lst))
         if taken:
-            marks[ref] = sorted((o.s, o.e, f.pid, f.fi) for o, surface, f in taken)
+            marks[ref] = sorted((o.s, o.e, lst[0].pid, lst[0].fi, 0) for o, surface, lst in taken)
+    unused = set(verse_ov) - used_ov
+    assert not unused, f"쓰이지 않은 절 오버라이드: {sorted(unused)}"
+
+    claimed = defaultdict(set)       # 절 -> TIPNR 의 누군가(지명·족속 포함)로 설명되는 낱말
+    for ref, surface in verse_ov:
+        claimed[ref].add(surface)
+    for f in named + others:
+        for ref, (surface, sim) in f.choice.items():
+            if sim >= policy.T_REVIEW:
+                claimed[ref].add(surface)
+    supplied = add_supplied(marks, claimed, precision, vindex, verses, in_scope, longer_name, group_word)
+    merge_adjacent(marks, verses)
 
     # ---- 5. 단위별 판정 정리
     units = []       # (pid, fi, 절, TIPNR 언급 수, 판정, 표기, 닮음)
@@ -455,6 +608,7 @@ def run(report=False):
         "people": people, "by_id": by_id, "forms": forms, "named": named, "verses": verses,
         "chapters": chapters, "marks": marks, "units": units, "conflicts": conflicts,
         "precision": precision, "lexicon": lexicon, "overrides": ov, "vindex": vindex,
+        "unsettled": unsettled, "supplied": supplied,
     }
 
 
@@ -486,16 +640,22 @@ def tally(units, pred):
 
 
 def summarize(units):
+    """TIPNR 언급 = 인물이 아님 + 지파·무리의 뜻 + 보여주지 않기로 함 + 본문에 절이 없음 + 대상.
+    연결률 = 표시한 언급 / 대상. `대상`에는 개역한글이 이름을 적지 않은 자리(none)도 들어 있다."""
     rows = []
     for name, pred in SCOPES:
         t = tally(units, pred)
         total = sum(t.values())
-        excluded = sum(v for k, v in t.items() if k.startswith("excluded:"))
-        eligible = total - excluded - t.get("no-verse", 0)
-        linked = t.get("linked", 0)
-        rows.append({"scope": name, "tipnr": total, "excluded": excluded, "eligible": eligible,
-                     "linked": linked, "rate": round(linked / eligible, 4) if eligible else None,
-                     "detail": dict(sorted(t.items()))})
+        not_person = sum(v for k, v in t.items() if k.startswith("excluded:"))
+        tribe = t["scope"] + t["group"]
+        hidden = t["override-hidden"] + t["never"]
+        target = total - not_person - tribe - hidden - t["no-verse"]
+        rows.append({"scope": name, "tipnr": total, "not_person": not_person, "tribe": tribe,
+                     "hidden": hidden, "target": target, "linked": t["linked"],
+                     "rate": round(t["linked"] / target, 4) if target else None,
+                     "unlinked": {"no_name_in_text": t["none"] + t["low"] + t["short"] + t["absent"],
+                                  "place_mark": t["place"], "common_word": t["common"],
+                                  "homonym": t["homonym"] + t["overlap"] + t["longer-name"]}})
     return rows
 
 
@@ -508,34 +668,50 @@ def build_output(R):
     names_of = defaultdict(Counter)      # pid -> {(표기, fi): 표시 수}
     for ref, ms in R["marks"].items():
         text = R["verses"][ref]["text"]
-        for s, e, pid, fi in ms:
+        for s, e, pid, fi, _ in ms:
             used[pid] += 1
             names_of[pid][(text[s:e], fi)] += 1
+    # "누구의 자녀" 줄: TIPNR 이 물음표 없이 적었고 개역한글에서 두 이름이 가까이 나올 때만. 예외는 오버라이드가 정한다
+    rulings = {(x["id"], w): x["cat"] for x in R["overrides"].get("parents", []) for w in x["which"]}
+    places = defaultdict(set)            # pid -> {(책, 장, 절)}
+    for ref, ms in R["marks"].items():
+        for m in ms:
+            places[m[2]].add(tipnr.ref_key(ref))
+
+    def near(a, b):
+        return any((bk, c, v + d) in places[b] for bk, c, v in places[a]
+                   for d in range(-policy.PARENT_NEAR, policy.PARENT_NEAR + 1))
     out_people = {}
     form_by = {(f.pid, f.fi): f for f in R["forms"]}
     for pid in sorted(used):
         p = by_id[pid]
 
-        def parent(x):
-            if not x or x["flag"] in ("?", "a", "d", "f"):
-                return None
-            return uname_to_id.get(x["uname"])
+        def parent(which):
+            x, ruled = p[which], rulings.get((pid, which))
+            q = uname_to_id.get(x["uname"]) if x else None
+            if ruled:
+                assert q, f"{pid}: TIPNR 에 {which} 가 없습니다"
+                return q if ruled == "show" else None
+            return q if q and not x["flag"] and near(pid, q) else None
         names = []
-        for (ko, fi), n in sorted(names_of[pid].items(), key=lambda kv: (-kv[1], kv[0])):
-            f = form_by[(pid, fi)]
+        for (ko, fi), n in sorted(names_of[pid].items(), key=lambda kv: (-kv[1], kv[0][0], str(kv[0][1]))):
+            en = [" ".join(form_by[(pid, i)].names[0] for i in fi)] if isinstance(fi, tuple) \
+                else list(form_by[(pid, fi)].names)
             hit = next((x for x in names if x["ko"] == ko), None)
             if hit:
                 hit["n"] += n
-                for en in f.names:
-                    if en not in hit["en"]:
-                        hit["en"].append(en)
+                hit["en"].extend(x for x in en if x not in hit["en"])
             else:
-                names.append({"ko": ko, "en": list(f.names), "n": n})
+                names.append({"ko": ko, "en": en, "n": n})
         out_people[pid] = {
             "tipnr": p["uname"], "en": p["en"].replace("_", " "), "sex": p["sex"][:1],
-            "father": parent(p["father"]), "mother": parent(p["mother"]),
+            "father": parent("father"), "mother": parent("mother"),
             "first": p["first"], "names": names, "n": used[pid],
         }
+    for q in out_people.values():        # 표시가 하나도 없는 부모는 우리말 이름을 알 수 없어 적지 않는다
+        for w in ("father", "mother"):
+            if q[w] not in out_people:
+                q[w] = None
     summary = summarize(R["units"])
     return {
         "meta": {
@@ -550,6 +726,7 @@ def build_output(R):
             "overrides": {k: len(v) for k, v in R["overrides"].items()},
             "people": len(out_people), "marks": sum(len(v) for v in R["marks"].values()),
             "verses": len(R["marks"]),
+            "supplied": sum(m[4] for ms in R["marks"].values() for m in ms),
             "summary": summary,
         },
         "people": out_people,
@@ -558,11 +735,12 @@ def build_output(R):
 
 
 def marks_by_chapter(marks):
-    """{'Judg.6': [[절, s, e, 인물 ID], …]} — s, e 는 web/data/krv 의 절 본문 글자 위치."""
+    """{'Judg.6': [[절, s, e, 인물 ID], …]} — s, e 는 web/data/krv 의 절 본문 글자 위치.
+    다섯째 칸 1 은 원문에 이름이 없고 개역한글이 보태어 적은 자리라는 뜻이다."""
     out = {}
     for ref, ms in sorted(marks.items(), key=lambda kv: tipnr.ref_key(kv[0])):
         ch, v = ref.rsplit(".", 1)
-        out.setdefault(ch, []).extend([int(v), s, e, pid] for s, e, pid, fi in ms)
+        out.setdefault(ch, []).extend([int(v), s, e, pid] + [1] * plus for s, e, pid, fi, plus in ms)
     return out
 
 
@@ -588,6 +766,12 @@ def write_report(R):
     with (WORK / "conflicts.tsv").open("w", encoding="utf-8") as fh:
         for ref, surface, owners, n in R["conflicts"]:
             fh.write(f"{ref}\t{surface}\t{','.join(owners)}\t{n}\t{R['verses'][ref]['text']}\n")
+    with (WORK / "boundaries.tsv").open("w", encoding="utf-8") as fh:
+        for ref, surface, alts, f in R["unsettled"]:
+            fh.write(f"{ref}\t{f.pid}\t{surface}\t{alts}\t{'/'.join(f.names)}\t{R['verses'][ref]['text']}\n")
+    with (WORK / "supplied.tsv").open("w", encoding="utf-8") as fh:
+        for ref, surface, pid in R["supplied"]:
+            fh.write(f"{ref}\t{surface}\t{pid}\t{R['by_id'][pid]['uname']}\t{R['verses'][ref]['text']}\n")
     with (WORK / "precision.tsv").open("w", encoding="utf-8") as fh:
         for surface, (prec, unexpl) in sorted(R["precision"].items(), key=lambda kv: kv[1][0]):
             fh.write(f"{surface}\t{prec:.3f}\t{unexpl}\n")
@@ -603,10 +787,11 @@ def main(argv):
     text = dump(out)
     for row in out["meta"]["summary"]:
         rate = "–" if row["rate"] is None else f"{row['rate'] * 100:.1f}%"
-        print(f"  {row['scope']:<14} TIPNR 언급 {row['tipnr']:>6,} · 제외 {row['excluded']:>5,} · "
-              f"대상 {row['eligible']:>6,} · 연결 {row['linked']:>6,} ({rate})")
+        print(f"  {row['scope']:<12} TIPNR 언급 {row['tipnr']:>6,} · 인물 아님 {row['not_person']:>5,} · "
+              f"지파·무리 {row['tribe']:>5,} · 숨김 {row['hidden']:>3,} · 대상 {row['target']:>6,} · "
+              f"연결 {row['linked']:>6,} ({rate})")
     print(f"  인물 {out['meta']['people']:,}명 · 표시 {out['meta']['marks']:,}곳 · 절 {out['meta']['verses']:,}개 · "
-          f"같은 절 동명이인 {len(R['conflicts'])}건")
+          f"번역이 보탠 이름 {out['meta']['supplied']:,}곳 · 같은 절 동명이인 {len(R['conflicts'])}건")
     if "--report" in argv:
         write_report(R)
         print(f"  검토용 표: {WORK}")
