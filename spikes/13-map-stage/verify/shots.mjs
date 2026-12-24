@@ -1,7 +1,7 @@
 // 비교 스크린샷과 성능 기록을 만든다(실제 지형 타일, 인터넷 필요). 자동 검사에는 들어가지 않는다.
 // 사용: 미리보기 서버와 디버그 포트를 연 헤드리스 Chrome을 띄운 뒤
-//   CDP_PORT=<포트> WEB_ORIGIN=http://127.0.0.1:8771 node spikes/13-map-stage/verify/shots.mjs [이름 일부]
-// 이름 일부(예: acts27)를 주면 그 이름이 든 사진만 다시 찍고, 성능 기록(perf.json)은 고치지 않는다.
+//   CDP_PORT=<포트> WEB_ORIGIN=http://127.0.0.1:8771 node spikes/13-map-stage/verify/shots.mjs [이름 일부 | perf]
+// 이름 일부(예: acts27)를 주면 그 이름이 든 사진만 다시 찍는다. perf를 주면 사진은 찍지 않고 성능만 잰다(perf.json).
 import * as base from '../../08-versions/verify/cdp.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -44,22 +44,23 @@ async function openStage() {
   await sleep(300);
   return { ms, requests: dem() - before, panelRequests: before };
 }
+// 무대를 30° 돌리는 1초 동안의 프레임 간격(ms).
+const spin = () => js(`const m = __antilego.terrain.map; let n = 0, t0 = performance.now(), run = true; const tick = () => { n++; if (run) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+  m.easeTo({ bearing: 30, duration: 1000 }); await new Promise(r => m.once('moveend', r)); run = false; return Math.round((performance.now() - t0) / Math.max(1, n) * 10) / 10`);
 const pick = async ({ x, tint, relief }) => {
   if (x) await js(`document.querySelector('#stage [data-x="${x}"]').click()`);
   if (tint != null) await js(`if ((document.getElementById('stage-tint').getAttribute('aria-pressed') === 'true') !== ${tint}) document.getElementById('stage-tint').click()`);
   if (relief) await js(`__antilego.terrain.setLook({ relief: '${relief}' })`);
   await settle(); await sleep(200);
 };
-const perf = [], only = process.argv[2] || '', want = name => name.includes(only);
+const only = process.argv[2] || '', want = name => name.includes(only);
 try {
   // 1) 네 장의 무대(라이트, 무대 기본값). 패널과 나란히 볼 수 있게 여호수아 10장은 패널 지도도 남긴다.
   for (const [name, chapter] of [['judg13', 'Judg.13'], ['josh10', 'Josh.10'], ['acts27', 'Acts.27'], ['luke10', 'Luke.10']]) {
     if (!want(`stage-${name}-light`) && !(name === 'josh10' && want('panel-josh10-light'))) continue;
     await load(chapter);
     if (name === 'josh10') { await js('document.getElementById("z-terrain").click()'); await sleep(500); await settle(); await shot('panel-josh10-light'); await js('document.getElementById("z-terrain").click()'); await sleep(500); await settle(); }
-    const opened = await openStage();
-    perf.push({ scene: chapter, width: 1280, ...opened });
-    await shot(`stage-${name}-light`);
+    await openStage(); await shot(`stage-${name}-light`);
   }
   // 2) 누가복음 10장: 높이 1·2·3배 × 고도 색 켬·끔, 그리고 1배에서 음영 비교(960×600).
   if (want('compare-luke10')) {
@@ -88,17 +89,20 @@ try {
   // 5) 모바일 폭(390×844).
   for (const [name, chapter] of [['luke10', 'Luke.10'], ['judg13', 'Judg.13'], ['acts27', 'Acts.27']]) {
     if (!want(`stage-${name}-mobile`)) continue;
-    await load(chapter, { width: 390, height: 844 });
-    const opened = await openStage();
-    perf.push({ scene: chapter, width: 390, ...opened });
-    // 한 바퀴의 1/12을 돌리는 동안의 프레임 간격으로 부하를 어림한다.
-    const frame = await js(`const m = __antilego.terrain.map; let n = 0, t0 = performance.now(), run = true; const tick = () => { n++; if (run) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
-      m.easeTo({ bearing: 30, duration: 1000 }); await new Promise(r => m.once('moveend', r)); run = false; const ms = (performance.now() - t0) / Math.max(1, n); m.jumpTo({ bearing: 0 }); return Math.round(ms * 10) / 10`);
-    perf.at(-1).frameMs = frame;
-    await settle(); await shot(`stage-${name}-mobile`);
+    await load(chapter, { width: 390, height: 844 }); await openStage(); await shot(`stage-${name}-mobile`);
   }
-  if (!only) writeFileSync(OUT + 'perf.json', JSON.stringify(perf, null, 1) + '\n');
-  console.log(JSON.stringify(perf));
+  // 6) 성능: 장면마다 다섯 번 열어 가운데 값과 범위를 적는다. 시간은 타일 서버의 응답에 따라 크게 달라진다.
+  if (only === 'perf') {
+    const perf = [], middle = list => [...list].sort((a, b) => a - b)[list.length >> 1];
+    for (const [chapter, width] of [['Judg.13', 1280], ['Josh.10', 1280], ['Acts.27', 1280], ['Luke.10', 1280], ['Luke.10', 390], ['Judg.13', 390], ['Acts.27', 390]]) {
+      const runs = [];
+      for (let i = 0; i < 5; i++) { await load(chapter, width < 600 ? { width, height: 844 } : {}); runs.push({ ...await openStage(), frameMs: await spin() }); }
+      const ms = runs.map(r => r.ms);
+      perf.push({ scene: chapter, width, ms: middle(ms), msMin: Math.min(...ms), msMax: Math.max(...ms), requests: middle(runs.map(r => r.requests)), panelRequests: middle(runs.map(r => r.panelRequests)), frameMs: middle(runs.map(r => r.frameMs)) });
+      console.log(JSON.stringify(perf.at(-1)));
+    }
+    writeFileSync(OUT + 'perf.json', JSON.stringify(perf, null, 1) + '\n');
+  }
   const errors = c.events.filter(e => e.method === 'Runtime.exceptionThrown' || e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error');
   console.log('errors', errors.length);
 } finally { await metrics(c, { width: 1280, height: 720 }); c.close(); }
