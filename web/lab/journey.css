@@ -1,0 +1,34 @@
+/* 여정 따라 읽기 (Spike 14, ?lab=journey). 기존 이야기 블록의 타이포를 그대로 따른다. */
+html.journey-ready #story-entry { display: none !important; }
+.journey-entries { margin: -8px 0 24px; }
+.journey-entries:empty { display: none; }
+.journey-entries .story-entry { margin: 0; text-align: left; }
+
+.journey-steps { display: flex; gap: 3px; margin: 6px 0 2px; }
+.journey-steps i { flex: 1 1 0; max-width: 26px; height: 3px; border-radius: 2px; background: var(--line); }
+.journey-steps i.is-passed { background: var(--muted); }
+.journey-steps i.is-current { background: var(--accent); }
+.journey-quote { margin: 0 0 4px; color: var(--ink); font: 14px/1.75 var(--serif); }
+.journey-cite { margin-left: 8px; color: var(--muted); font: 10px/1.5 var(--sans); white-space: nowrap; }
+.journey-note { margin: 0 0 4px; color: var(--muted); font: 11px/1.7 var(--sans); }
+.journey-note[hidden] { display: none; }
+.journey-list summary { padding: 8px 0; color: var(--muted); font: 11px/1.6 var(--sans); cursor: pointer; }
+.journey-list summary:hover { color: var(--ink); }
+.journey-scenes { list-style: none; margin: 0 0 6px; padding: 0; max-height: 11.5em; overflow-y: auto; overscroll-behavior: contain; }
+.journey-scene {
+  display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 5px 0; border: 0; background: none;
+  color: var(--ink); font: 12px/1.5 var(--sans); text-align: left; cursor: pointer;
+}
+.journey-scene:hover .journey-name { text-decoration: underline; text-underline-offset: 4px; }
+.journey-num { flex: 0 0 18px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.journey-ref { margin-left: auto; padding-left: 8px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.journey-scene.is-passed, .journey-scene.is-passed .journey-num { color: var(--muted); }
+.journey-scene.is-passed .journey-num::after { content: '✓'; margin-left: 1px; font-size: 9px; }
+.journey-scene.is-current { color: var(--accent); font-weight: 600; }
+.journey-scene.is-current .journey-num { color: var(--accent); }
+.journey-scene:focus-visible, .journey-list summary:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px;
+}
+/* 지금 장면의 근거 절. 글자는 건드리지 않고 왼쪽에 가는 선만 둔다. */
+.verse.journey-verse { background: var(--hl-soft); box-shadow: -8px 0 0 var(--hl-soft), -11px 0 0 var(--accent); border-radius: 2px; }
+@media (pointer: coarse) { .journey-scene { min-height: 36px; } }
