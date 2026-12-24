@@ -1,0 +1,17 @@
+{"book":"Prov","version":"kjv",
+"marks":{
+"1":[[1,16,23,0],[1,35,40,1]],
+"10":[[1,16,23,0]],
+"25":[[1,27,34,0],[1,53,61,2]],
+"30":[[1,13,17,3],[1,29,34,4]],
+"31":[[1,18,24,5],[4,23,29,5]]},
+"people":[
+{"id":"H8010","sex":"M","names":{"Solomon":"솔로몬","Jedidiah":"여디디야"},"first":"2Sam.5.14","father":"David","mother":"Bath-shua"},
+{"id":"H1732","sex":"M","names":{"David":"다윗"},"first":"Ruth.4.17","father":"Jesse"},
+{"id":"H2396G","sex":"M","names":{"Hezekiah":"히스기야","Ezekias":"히스기야"},"first":"2Kgs.16.20","father":"Ahaz","mother":"Abi","same":{"Hezekiah":[2,[0,1]]}},
+{"id":"H0094","sex":"M","names":{"Agur":"아굴"},"first":"Prov.30.1","father":"Jakeh"},
+{"id":"H3348","sex":"M","names":{"Jakeh":"야게"},"first":"Prov.30.1"},
+{"id":"H3927","sex":"M","names":{"Lemuel":"르무엘"},"first":"Prov.31.1"}],
+"others":[
+["M",null,null,"Ezra.2.16"],
+["M","Neariah",null,"1Chr.3.23"]]}

@@ -1,13 +1,14 @@
-// 인물 각주 (?lab=people). 개역한글 본문의 사람 이름을 누르면 읽던 자리 옆에 작은 카드가 열린다.
+// 인물 각주 (?lab=people). 본문의 사람 이름을 누르면 읽던 자리 옆에 작은 카드가 열린다. 개역한글·KJV·BSB에서 쓴다.
 // 이름·부모·나오는 절만 보여준다(STEPBible TIPNR, CC BY 4.0). 사람에 대한 평가나 해설은 넣지 않는다.
 // 자료와 연결 방법: spikes/16-people/RESULT.md
 const NAME = 'people';
-const VERSION = 'krv';      // 인물 자료가 있는 역본
+const VERSIONS = { krv: 'en', kjv: 'ko', bsb: 'ko' };      // 인물 자료가 있는 역본 → 카드 제목 옆에 함께 적는 이름의 언어
 const OPEN_ALL = 40;        // 이 책에 나오는 절이 이보다 많으면 장마다 접어 둔다
 
 const hasFinal = word => (word.charCodeAt(word.length - 1) - 0xAC00) % 28 > 0;
 const childOf = (father, mother, sex) => {
-  const parent = father && mother ? `${father}${hasFinal(father) ? '과' : '와'} ${mother}` : father || mother;
+  const and = /[A-Za-z]$/.test(father || '') ? ',' : hasFinal(father || ' ') ? '과' : '와';     // 영어 이름 뒤에는 조사를 붙이지 않는다
+  const parent = father && mother ? `${father}${and} ${mother}` : father || mother;
   return parent ? `${parent}의 ${sex === 'F' ? '딸' : '아들'}` : '';
 };
 const parseRef = ref => { const [book, ch, v] = ref.split('.'); return { book, ch: +ch, v: +v }; };
@@ -28,13 +29,13 @@ export async function init(app, lab) {
 
   // ------------------------------------------------------------ 자료
   const books = new Map();
-  const load = book => {
-    if (!books.has(book)) {
-      const job = app.getJSON(`lab/people/${VERSION}/${book}.json`);
-      books.set(book, job);
-      job.catch(() => books.delete(book));       // 다음 장에서 다시 받아 본다
+  const load = path => {
+    if (!books.has(path)) {
+      const job = app.getJSON(`lab/people/${path}.json`);
+      books.set(path, job);
+      job.catch(() => books.delete(path));       // 다음 장에서 다시 받아 본다
     }
-    return books.get(book);
+    return books.get(path);
   };
 
   // ------------------------------------------------------------ 본문 표시
@@ -44,8 +45,8 @@ export async function init(app, lab) {
     const mine = ++ticket;
     data = null; drawn = '';
     let next = null;
-    if (ver === VERSION) {
-      try { next = await load(book); } catch { /* 자료를 받지 못해도 본문은 그대로 읽힌다 */ }
+    if (VERSIONS[ver]) {
+      try { next = await load(`${ver}/${book}`); } catch { /* 자료를 받지 못해도 본문은 그대로 읽힌다 */ }
       if (mine !== ticket) return;
     }
     data = next;
@@ -108,7 +109,7 @@ export async function init(app, lab) {
     const x = el('button', { type: 'button', className: 'person-x', textContent: '×' });
     x.setAttribute('aria-label', '인물 카드 닫기');
     const title = el('h2', { id: 'person-card-name', className: 'person-name' }, called, ' ',
-      el('span', { className: 'person-en', lang: 'en', textContent: person.names[called] || '' }));
+      el('span', { className: 'person-alt', lang: VERSIONS[data.version], textContent: person.names[called] || '' }));
     const facts = el('dl', { className: 'person-facts' });
     const fact = (name, ...value) => facts.append(el('dt', { textContent: name }), el('dd', {}, ...value));
 
@@ -221,7 +222,7 @@ export async function init(app, lab) {
   const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', textContent: text });
   $('attr-line').after(el('p', { className: 'attr-people' }, '인물 자료: ',
     link('https://github.com/STEPBible/STEPBible-Data', 'STEPBible TIPNR'), ' (',
-    link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), '), 개역한글 표기에 맞추어 고쳐 씀'));
+    link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), '), 역본의 표기에 맞추어 고쳐 씀'));
 
   // ------------------------------------------------------------ 다른 절로 갔다가 읽던 곳으로
   // 지도 패널의 "읽던 곳으로"(app.readingTrail)는 패널을 열면서 움직인다. 인물 카드는 패널을 건드리지 않아야 해서

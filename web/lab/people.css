@@ -21,7 +21,7 @@
 .person-card:focus { outline: none; }
 .person-card :where(p, dl, dd) { margin: 0; }
 .person-name { margin: 0; padding-right: 28px; font: 600 17px/1.4 var(--serif); }
-.person-en { margin-left: 4px; font: 13px/1.4 var(--sans); color: var(--context-label); }
+.person-alt { margin-left: 4px; font: 13px/1.4 var(--sans); color: var(--context-label); }
 .person-child { margin-top: 2px; }
 .person-x {
   position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; padding: 0;

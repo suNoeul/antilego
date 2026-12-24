@@ -1,0 +1,17 @@
+{"book":"Phlm","version":"bsb",
+"marks":{
+"1":[[1,0,4,0],[1,38,45,1],[1,62,70,2],[2,3,9,3],[2,25,34,4],[9,48,52,0],[10,29,37,5],[19,3,7,0],[23,0,8,6],[24,6,10,7],[24,12,23,8],[24,25,30,9],[24,36,40,10]]},
+"people":[
+{"id":"G3972G","sex":"M","names":{"Saul":"사울","Paul":"바울"},"first":"Acts.7.58"},
+{"id":"G5095G","sex":"M","names":{"Timothy":"디모데"},"first":"Acts.16.1","mother":"Eunice"},
+{"id":"G5371","sex":"M","names":{"Philemon":"빌레몬"},"first":"Phlm.1.1"},
+{"id":"G0682","sex":"F","names":{"Apphia":"압비아"},"first":"Phlm.1.2"},
+{"id":"G0751","sex":"M","names":{"Archippus":"아킵보"},"first":"Col.4.17"},
+{"id":"G3682","sex":"M","names":{"Onesimus":"오네시모"},"first":"Col.4.9"},
+{"id":"G1889","sex":"M","names":{"Epaphras":"에바브라"},"first":"Col.1.7"},
+{"id":"G3138","sex":"M","names":{"John":"요한","Mark":"마가"},"first":"Acts.12.12","mother":"Mary"},
+{"id":"G0708","sex":"M","names":{"Aristarchus":"아리스다고"},"first":"Acts.19.29"},
+{"id":"G1214","sex":"M","names":{"Demas":"데마"},"first":"Col.4.14"},
+{"id":"G3065","sex":"M","names":{"Luke":"누가"},"first":"Col.4.14"}],
+"others":[
+]}

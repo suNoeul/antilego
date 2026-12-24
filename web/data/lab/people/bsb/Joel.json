@@ -1,0 +1,10 @@
+{"book":"Joel","version":"bsb",
+"marks":{
+"1":[[1,42,46,0],[1,54,61,1]]},
+"people":[
+{"id":"H3100T","sex":"M","names":{"Joel":"요엘"},"first":"Joel.1.1","father":"Pethuel","same":{"Joel":[13,[0,1,2]]}},
+{"id":"H6602","sex":"M","names":{"Pethuel":"브두엘"},"first":"Joel.1.1"}],
+"others":[
+["M","Samuel",null,"1Sam.8.2"],
+["M",null,null,"1Chr.15.7"],
+["M",null,null,"1Chr.23.8"]]}

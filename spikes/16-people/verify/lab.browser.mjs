@@ -40,6 +40,18 @@ const goRef = async ref => { await js(`[...document.querySelectorAll('.person-re
   await clickSel(c, `.person-ref[data-ref="${ref}"]`); };
 const visible = v => js(`const r = document.querySelector('.verse[data-v="${v}"]').getBoundingClientRect(); return r.top >= 40 && r.bottom <= innerHeight`);
 const focused = () => js(`const a = document.activeElement; return { text: a.textContent.trim().slice(0, 30), cls: a.className, v: Number(a.closest('.verse')?.dataset.v) || null, at: a.dataset.at || null }`);
+const roundTrip = async (v, name, ref) => {
+  await press(v, name);
+  const from = await js(`return { hash: location.hash, y: scrollY, at: document.querySelector('[data-t]').dataset.at }`), [book, ch, n] = ref.split('.');
+  await js(`document.querySelectorAll('.person-ch').forEach(d => { d.open = true; }); return 1`);
+  await goRef(ref);
+  await until(`return location.hash === '#${book}.${ch}' && document.activeElement.classList.contains('person')`);
+  const there = (await focused()).v === +n && await visible(+n);
+  await clickSel(c, '.people-return');
+  await until(`return location.hash === '${from.hash}' && document.activeElement.classList.contains('person')`);
+  const back = await js(`return { hash: location.hash, y: scrollY, at: document.activeElement.dataset.at }`);
+  return { ok: there && back.hash === from.hash && Math.abs(back.y - from.y) <= 2 && back.at === from.at, there, from, back };
+};
 const contrast = sel => js(`
   const rgb = t => { const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); x.fillStyle = '#000'; x.fillStyle = t; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const lum = p => { const [r, g, b] = p.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
@@ -82,7 +94,7 @@ try {
   let at = await rect('.person-card'), from = await rect('[data-t]');
   check('카드가 누른 이름 바로 곁에 열리고 화면 안에 있다', Math.min(Math.abs(at.top - from.bottom), Math.abs(from.top - at.bottom)) <= 8
     && at.left <= from.left + 1 && at.right > from.left && at.top >= 48 && at.bottom <= 860, { at, from });
-  const texts = ['.person[aria-expanded="false"]', '.person[aria-expanded="true"]', '.person-facts dt', '.person-ref[aria-current]', '.person-ref:not([aria-current])', '.person-en', '.person-child'];
+  const texts = ['.person[aria-expanded="false"]', '.person[aria-expanded="true"]', '.person-facts dt', '.person-ref[aria-current]', '.person-ref:not([aria-current])', '.person-alt', '.person-child'];
   const contrasts = async () => { const out = {}; for (const t of texts) out[t] = await contrast(t); return out; };
   const light = await contrasts();
   check('밝은 화면에서 이름과 카드 글자의 대비가 4.5 이상이다', Math.min(...Object.values(light)) >= 4.5, light);
@@ -112,6 +124,27 @@ try {
   await until(`return location.hash === '#Judg.6' && document.activeElement.classList.contains('person')`);
   let back = await js(`return { y: scrollY, at: document.activeElement.dataset.at, bar: document.querySelector('.people-return').hidden, said: document.getElementById('reading-status').textContent }`);
   check('읽던 곳으로 돌아오면 자리와 초점이 그대로다', Math.abs(back.y - before.y) <= 2 && back.at === before.at && back.bar && back.said === '사사기 6장, 읽던 곳으로 돌아왔습니다.', { before, back });
+
+  // --- 지도 쪽의 "읽던 곳으로"와 함께 쓸 때
+  const bars = () => js(`return [...document.querySelectorAll('.reading-return')].filter(b => b.offsetParent).map(b => b.id || 'people')`);
+  await press(11, '기드온'); await js(`document.querySelectorAll('.person-ch').forEach(d => { d.open = true; }); return 1`); await goRef('Judg.8.22');
+  await until(`return location.hash === '#Judg.8' && document.activeElement.classList.contains('person')`);
+  await js(`window.__antilego.readingTrail.visit({ book: 'Judg', ch: 7, v: 1 }); return 1`);
+  await until(`return location.hash === '#Judg.7' && document.querySelector('#verses .person')`); await sleep(200);
+  const both = await bars();
+  await clickSel(c, '#reading-return'); await until(`return location.hash === '#Judg.8' && document.querySelector('#verses .person')`); await sleep(200);
+  const inner = await bars();
+  await clickSel(c, '.people-return'); await until(`return location.hash === '#Judg.6' && document.activeElement.classList.contains('person')`);
+  check('인물 → 지명 순서로 옮기면 돌아가기 줄은 하나씩만 보이고, 차례로 돌아온다', both.join() === 'reading-return' && inner.join() === 'people' && !(await bars()).length, { both, inner });
+  await js(`window.__antilego.readingTrail.visit({ book: 'Judg', ch: 7, v: 1 }); return 1`);
+  await until(`return location.hash === '#Judg.7' && document.querySelector('#verses .person')`); await sleep(200);
+  await js(`document.querySelector('#verses .person').click(); return 1`);
+  await js(`[...document.querySelectorAll('.person-ref')].find(b => b.dataset.ref.startsWith('Judg.8.')).click(); return 1`);
+  await until(`return location.hash === '#Judg.8' && document.activeElement.classList.contains('person')`);
+  const kept = await bars();
+  await clickSel(c, '#reading-return'); await until(`return location.hash === '#Judg.6' && document.querySelector('#verses .person')`); await sleep(200);
+  check('지도 쪽에서 이미 떠난 자리가 있으면 그 자리로 돌아온다', kept.join() === 'reading-return' && !(await bars()).length, kept);
+  await js(`window.__antilego.setPanel(false); return 1`); await sleep(300);
 
   // --- 키보드
   await js(`${pick(13, '기드온')}.focus(); return 1`);
@@ -160,6 +193,9 @@ try {
   check('어두운 화면에서도 대비가 4.5 이상이다', (await js(`return document.documentElement.dataset.theme`)) === 'dark' && Math.min(...Object.values(dark)) >= 4.5, dark);
   console.log('     대비(밝음/어두움): ' + texts.map(t => `${t} ${light[t]}/${dark[t]}`).join(' · '));
   await shot(c, 'dark-card.png');
+  await key(c, 'Escape');
+  let trip = await roundTrip(11, '기드온', 'Judg.7.1');
+  check('어두운 화면에서 누르기 → 다른 장의 절 → 읽던 곳으로', trip.ok, trip);
 
   // --- 모바일
   await theme('light'); await metrics(c, { width: 390, height: 844, mobile: true });
@@ -183,14 +219,29 @@ try {
   await goRef('Judg.9.57'); await sleep(250);
   check('모바일에서도 옮긴 뒤 읽던 곳으로 돌아올 수 있다', await js(`return !!document.querySelector('.people-return').offsetParent`) && await visible(57));
   await shot(c, 'mobile-moved.png');
+  await clickSel(c, '.people-return'); await until(`return document.querySelector('.people-return').hidden`); await sleep(200);
+  trip = await roundTrip(5, '여룹바알', 'Judg.6.32');
+  check('모바일에서 누르기 → 다른 장의 절 → 읽던 곳으로', trip.ok, trip);
 
   // --- 다른 역본, 자료를 받지 못할 때
   await metrics(c, { width: 1280, height: 860 }); await load('#Judg.6');
   await js(`window.__antilego.setVersion('kjv'); return 1`);
   await until(`return document.querySelector('.verse[data-v="11"]')?.textContent.includes('Gideon')`); await sleep(200);
-  check('영어 역본에서는 인물 표시가 없다', await js(`return document.querySelectorAll('.person').length`) === 0);
+  await until(`return document.querySelectorAll('.person').length`);
+  const kjv = JSON.parse(await readFile(new URL('../../../web/data/kjv/books/Judg/6.json', import.meta.url)));
+  check('KJV에서도 본문 글자는 그대로이고 이름이 지명과 겹치지 않는다', JSON.stringify(await js(`return [...document.querySelectorAll('.verse')].map(p => [...p.childNodes].filter(x => !x.classList?.contains('vnum')).map(x => x.textContent).join(''))`)) === JSON.stringify(kjv.verses.map(v => v.text))
+    && await js(`return document.querySelectorAll('.person').length > 15 && !document.querySelector('.place .person, .person .place')`));
+  card = await press(11, 'Joash');
+  check('KJV 카드는 본문의 영어 표기를 쓰고 한글 이름을 옆에 적는다', /^× Joash 요아스 처음 나오는 곳 이 절/.test(card || '') && card.includes('다른 Joash: Ahaziah의 아들(왕하 11:2)'), card);
+  await key(c, 'Escape');
+  await js(`window.__antilego.setVersion('bsb'); return 1`);
+  await until(`return document.querySelector('.verse[data-v="11"]')?.textContent.includes('threshing wheat in a winepress') && document.querySelectorAll('.person').length`);
+  card = await press(11, 'Gideon');
+  check('BSB에서도 카드가 열린다', /^× Gideon 기드온 Joash의 아들 다른 이름 Jerubbaal/.test(card || ''), card);
+  await shot(c, 'light-bsb.png');
+  await key(c, 'Escape');
   await js(`window.__antilego.setVersion('krv'); return 1`);
-  check('개역한글로 돌아오면 다시 표시한다', (await until(`return document.querySelectorAll('.person').length`)) === n);
+  check('개역한글로 돌아오면 다시 표시한다', (await until(`return [...document.querySelectorAll('.person')].some(w => w.textContent === '기드온') && document.querySelectorAll('.person').length`)) === n);
   quiet = true;
   await mockFetch(c, '*data/lab/people/krv/Ruth.json*', () => ({ status: 500, body: '{}' }));
   await js(`window.__antilego.go('Ruth', 1); return 1`);

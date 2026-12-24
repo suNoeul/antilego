@@ -1,0 +1,10 @@
+{"book":"Joel","version":"kjv",
+"marks":{
+"1":[[1,34,38,0],[1,50,57,1]]},
+"people":[
+{"id":"H3100T","sex":"M","names":{"Joel":"요엘"},"first":"Joel.1.1","father":"Pethuel","same":{"Joel":[13,[0,1,2]]}},
+{"id":"H6602","sex":"M","names":{"Pethuel":"브두엘"},"first":"Joel.1.1"}],
+"others":[
+["M","Samuel",null,"1Sam.8.2"],
+["M",null,null,"1Chr.15.7"],
+["M",null,null,"1Chr.23.8"]]}
