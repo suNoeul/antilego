@@ -2,7 +2,7 @@
   "text": "krv",
   "models": [
     {
-      "id": "tabernacle", "file": "tabernacle.json", "title": "성막", "entry": "성막 모형",
+      "id": "tabernacle", "file": "tabernacle.json", "title": "성막", "entry": "성막의 치수와 배치",
       "chapters": ["Exod.25", "Exod.26", "Exod.27", "Exod.30", "Exod.36", "Exod.37", "Exod.38", "Exod.40"]
     }
   ]
