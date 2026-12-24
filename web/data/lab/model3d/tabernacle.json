@@ -1,0 +1,607 @@
+{
+  "id": "tabernacle",
+  "title": "성막",
+  "subtitle": "출애굽기 25–27장·30장(지시), 36–38장(제작), 40장(세움)",
+  "unit": "cubit",
+  "axes": "x: 동(+)·서(−), y: 위, z: 남(+)·북(−). at은 [가운데 x, 바닥 y, 가운데 z], size는 [x 길이, 높이, z 길이]. 단위는 규빗.",
+  "roles": [
+    { "id": "지시", "book": "Exod", "from": 25, "to": 31 },
+    { "id": "제작", "book": "Exod", "from": 35, "to": 39 },
+    { "id": "세움", "book": "Exod", "from": 40, "to": 40 }
+  ],
+  "paired": ["지시", "제작"],
+  "camera": { "az": 28, "el": 30 },
+  "compass": { "동": [57, 0, 0], "서": [-57, 0, 0], "남": [0, 0, 31], "북": [0, 0, -31] },
+  "compassSaid": [
+    { "ref": "Exod.27.9", "phrase": "뜰 남편에" },
+    { "ref": "Exod.27.11", "phrase": "그 북편에도" },
+    { "ref": "Exod.27.12", "phrase": "뜰의 옆 곧 서편에" },
+    { "ref": "Exod.27.13", "phrase": "뜰 동편의" }
+  ],
+  "person": { "at": [53.5, 13] },
+  "assumptions": [
+    "성막(널판으로 세운 틀)의 안쪽 폭을 10규빗으로 두었습니다. 본문에는 폭의 수치가 없습니다. 서편 널판 여섯(9규빗)에 모퉁이 널판 둘이 더해지는 것(26:22–25)에서 헤아린 값입니다.",
+    "성막이 뜰 안에 놓인 자리(뜰의 서쪽 절반, 남북의 가운데)는 가정입니다. 본문이 알려 주는 것은 순서입니다: 뜰 문(동편), 번제단, 물두멍, 성막 문, 장 바깥(성소), 장 안(지성소).",
+    "성소와 지성소를 구별하는 장의 자리는 \"갈고리 아래\"(26:33)를 입구에서 20규빗으로 계산한 것입니다(앙장 다섯 폭 × 4규빗).",
+    "기물이 놓인 정확한 자리와 방향은 가정입니다. 본문이 정해 주는 것은 항목마다 \"본문\"으로 따로 적었습니다.",
+    "널판과 포장, 속죄소는 두께가 본문에 없어 두께 없는 면으로 그렸습니다.",
+    "사람 실루엣은 키를 170cm로 둔 크기 비교용입니다. 성막 안의 기물을 고르면 사람은 성막 남쪽 벽 바깥, 같은 동서 위치에 섭니다."
+  ],
+  "omitted": [
+    "그룹(25:18–20; 26:1, 31)은 형상으로 만들지 않습니다.",
+    "등대와 물두멍은 본문에 치수가 없어 형상을 만들지 않고 자리만 표시했습니다.",
+    "기둥, 받침, 띠, 고리, 채, 뿔, 그물, 말뚝은 개수나 재료만 있고 치수가 없어 그리지 않았습니다.",
+    "앙장과 덮개(26:1–14)가 널판 위에 덮인 모양은 그리지 않았습니다. 앙장은 펼쳐 놓은 크기로 따로 보여 줍니다.",
+    "색과 재료(금, 은, 놋, 청색 자색 홍색실)는 나타내지 않았습니다."
+  ],
+  "items": [
+    {
+      "id": "ark", "name": "증거궤", "sub": "출 25:10의 \"궤\"",
+      "shape": "box", "at": [-25, 0, 0], "size": [1.5, 1.5, 2.5],
+      "dims": [
+        { "key": "장", "axis": "z", "cubits": 2.5, "said": [
+          { "ref": "Exod.25.10", "phrase": "장이 이 규빗 반", "num": "이 규빗 반" },
+          { "ref": "Exod.37.1", "phrase": "장이 이 규빗 반", "num": "이 규빗 반" } ] },
+        { "key": "광", "axis": "x", "cubits": 1.5, "said": [
+          { "ref": "Exod.25.10", "phrase": "광이 일 규빗 반", "num": "일 규빗 반" },
+          { "ref": "Exod.37.1", "phrase": "광이 일 규빗 반", "num": "일 규빗 반" } ] },
+        { "key": "고", "axis": "y", "cubits": 1.5, "said": [
+          { "ref": "Exod.25.10", "phrase": "고가 일 규빗 반", "num": "일 규빗 반" },
+          { "ref": "Exod.37.1", "phrase": "고가 일 규빗 반", "num": "일 규빗 반" } ] }
+      ],
+      "refs": [
+        { "ref": "Exod.25.10", "phrase": "조각목으로 궤를 짓되" },
+        { "ref": "Exod.25.22", "phrase": "증거궤" }
+      ],
+      "place": {
+        "summary": "장 안, 곧 지성소",
+        "said": [
+          { "ref": "Exod.26.33", "phrase": "증거궤를 그 장안에 들여 놓으라" },
+          { "ref": "Exod.26.34", "phrase": "지성소에 있는 증거궤" },
+          { "ref": "Exod.40.21", "phrase": "그 궤를 성막에 들여 놓고 장을 드리워서" }
+        ],
+        "assumed": "지성소 안의 정확한 자리(가운데)와 놓인 방향(긴 쪽을 남북으로)은 가정입니다."
+      },
+      "note": "금테와 고리, 채(25:11–15)는 치수가 없어 그리지 않았습니다.",
+      "personAt": [-25, 6.5]
+    },
+    {
+      "id": "mercy-seat", "name": "속죄소",
+      "shape": "plane", "at": [-25, 1.5, 0], "size": [1.5, 0, 2.5], "on": "ark",
+      "dims": [
+        { "key": "장", "axis": "z", "cubits": 2.5, "said": [
+          { "ref": "Exod.25.17", "phrase": "장이 이 규빗 반", "num": "이 규빗 반" },
+          { "ref": "Exod.37.6", "phrase": "장이 이 규빗 반", "num": "이 규빗 반" } ] },
+        { "key": "광", "axis": "x", "cubits": 1.5, "said": [
+          { "ref": "Exod.25.17", "phrase": "광이 일 규빗 반", "num": "일 규빗 반" },
+          { "ref": "Exod.37.6", "phrase": "광이 일 규빗 반", "num": "일 규빗 반" } ] }
+      ],
+      "missing": "두께(고)는 본문에 없어 면으로만 그렸습니다.",
+      "refs": [
+        { "ref": "Exod.25.17", "phrase": "정금으로 속죄소를 만들되" },
+        { "ref": "Exod.37.6", "phrase": "정금으로 속죄소를 만들었으니" }
+      ],
+      "place": {
+        "summary": "증거궤 위",
+        "said": [
+          { "ref": "Exod.25.21", "phrase": "속죄소를 궤 위에 얹고" },
+          { "ref": "Exod.26.34", "phrase": "증거궤 위에 속죄소를 두고" },
+          { "ref": "Exod.40.20", "phrase": "속죄소를 궤 위에 두고" }
+        ]
+      },
+      "note": "두 끝의 그룹(25:18–20)은 형상으로 만들지 않습니다.",
+      "personAt": [-25, 6.5]
+    },
+    {
+      "id": "table", "name": "상", "sub": "진설병을 두는 상(25:30)",
+      "shape": "box", "at": [-10, 0, -2.5], "size": [2, 1.5, 1],
+      "dims": [
+        { "key": "장", "axis": "x", "cubits": 2, "said": [
+          { "ref": "Exod.25.23", "phrase": "장이 이 규빗", "num": "이 규빗" },
+          { "ref": "Exod.37.10", "phrase": "장이 이 규빗", "num": "이 규빗" } ] },
+        { "key": "광", "axis": "z", "cubits": 1, "said": [
+          { "ref": "Exod.25.23", "phrase": "광이 일 규빗", "num": "일 규빗" },
+          { "ref": "Exod.37.10", "phrase": "광이 일 규빗", "num": "일 규빗" } ] },
+        { "key": "고", "axis": "y", "cubits": 1.5, "said": [
+          { "ref": "Exod.25.23", "phrase": "고가 일 규빗 반", "num": "일 규빗 반" },
+          { "ref": "Exod.37.10", "phrase": "고가 일 규빗 반", "num": "일 규빗 반" } ] }
+      ],
+      "refs": [
+        { "ref": "Exod.25.23", "phrase": "조각목으로 상을 만들되" },
+        { "ref": "Exod.25.30", "phrase": "상 위에 진설병을 두어" }
+      ],
+      "place": {
+        "summary": "장 바깥 북편",
+        "said": [
+          { "ref": "Exod.26.35", "phrase": "그 장 바깥 북편에 상을 놓고" },
+          { "ref": "Exod.40.22", "phrase": "성막 북편으로 장 밖에 상을 놓고" }
+        ],
+        "assumed": "성소 안의 정확한 자리와 놓인 방향(긴 쪽을 동서로)은 가정입니다."
+      },
+      "note": "턱과 금테, 고리, 채(25:24–28)는 그리지 않았습니다. 턱은 \"손바닥 넓이\"(25:25)로 적혀 있어 규빗 수치가 아닙니다.",
+      "personAt": [-10, 6.5]
+    },
+    {
+      "id": "lampstand", "name": "등대",
+      "shape": "marker", "marker": "spot", "at": [-10, 0, 2.5], "size": [0, 0, 0],
+      "noDims": "본문에 치수 없음. 무게만 적혀 있습니다(정금 한 달란트, 25:39).",
+      "refs": [
+        { "ref": "Exod.25.31", "phrase": "정금으로 등대를 쳐서 만들되" },
+        { "ref": "Exod.25.39", "phrase": "정금 한 달란트로 만들되" },
+        { "ref": "Exod.37.17", "phrase": "정금으로 등대를 만들되" },
+        { "ref": "Exod.37.24", "phrase": "정금 한 달란트로 만들었더라" }
+      ],
+      "place": {
+        "summary": "장 바깥 남편, 상과 마주 보는 자리",
+        "said": [
+          { "ref": "Exod.26.35", "phrase": "남편에 등대를 놓아 상과 대하게 할찌며" },
+          { "ref": "Exod.40.24", "phrase": "성막 남편에 등대를 놓아 상과 대하게 하고" }
+        ],
+        "assumed": "성소 안의 정확한 자리는 가정입니다."
+      },
+      "personAt": [-10, 6.5]
+    },
+    {
+      "id": "curtains", "name": "앙장 열 폭", "sub": "성막을 이루는 앙장",
+      "view": "alone",
+      "shape": "plane", "at": [-18, 0, 0], "size": [4, 0, 28], "repeat": { "count": 10, "step": [4, 0, 0] }, "seamAfter": 5,
+      "dims": [
+        { "key": "장", "axis": "z", "cubits": 28, "said": [
+          { "ref": "Exod.26.2", "phrase": "매 폭의 장은 이십 팔 규빗", "num": "이십 팔 규빗" },
+          { "ref": "Exod.36.9", "phrase": "매폭의 장은 이십 팔 규빗", "num": "이십 팔 규빗" } ] },
+        { "key": "광", "axis": "x", "cubits": 4, "said": [
+          { "ref": "Exod.26.2", "phrase": "광은 사 규빗", "num": "사 규빗" },
+          { "ref": "Exod.36.9", "phrase": "광은 사 규빗", "num": "사 규빗" } ] }
+      ],
+      "counts": [
+        { "key": "폭", "n": 10, "shown": true, "said": [
+          { "ref": "Exod.26.1", "phrase": "앙장 열 폭", "num": "열 폭" },
+          { "ref": "Exod.36.8", "phrase": "열 폭 앙장", "num": "열 폭" } ] },
+        { "key": "한 벌의 폭", "n": 5, "said": [
+          { "ref": "Exod.26.3", "phrase": "앙장 다섯 폭을 서로 연하며", "num": "다섯 폭" },
+          { "ref": "Exod.36.10", "phrase": "그 다섯 폭을 서로 연하며", "num": "다섯 폭" } ] },
+        { "key": "금 갈고리", "n": 50, "said": [
+          { "ref": "Exod.26.6", "phrase": "금 갈고리 오십", "num": "오십" },
+          { "ref": "Exod.36.13", "phrase": "금 갈고리 오십", "num": "오십" } ] }
+      ],
+      "place": {
+        "summary": "갈고리로 이어 한 성막을 이룸",
+        "said": [
+          { "ref": "Exod.26.6", "phrase": "앙장을 연합하여 한 성막을 이룰찌며" },
+          { "ref": "Exod.36.13", "phrase": "두 앙장을 연하여 한 막을 이루었더라" }
+        ]
+      },
+      "note": "펼쳐 놓은 크기입니다. 열 폭을 나란히 놓고, 다섯 폭씩 이은 두 벌 사이를 굵은 선으로 나타냈습니다. 널판 위에 덮여 드리운 모양은 본문만으로 한 가지로 정하기 어려워 그리지 않았습니다.",
+      "personAt": [23.5, 11]
+    },
+    {
+      "id": "goat-curtains", "name": "성막을 덮는 막", "sub": "염소털 앙장 열한 폭",
+      "view": "alone",
+      "shape": "plane", "at": [-20, 0, 0], "size": [4, 0, 30], "repeat": { "count": 11, "step": [4, 0, 0] }, "seamAfter": 5,
+      "dims": [
+        { "key": "장", "axis": "z", "cubits": 30, "said": [
+          { "ref": "Exod.26.8", "phrase": "각 폭의 장은 삼십 규빗", "num": "삼십 규빗" },
+          { "ref": "Exod.36.15", "phrase": "각 폭의 장은 삼십 규빗", "num": "삼십 규빗" } ] },
+        { "key": "광", "axis": "x", "cubits": 4, "said": [
+          { "ref": "Exod.26.8", "phrase": "광은 사 규빗", "num": "사 규빗" },
+          { "ref": "Exod.36.15", "phrase": "광은 사 규빗", "num": "사 규빗" } ] }
+      ],
+      "counts": [
+        { "key": "폭", "n": 11, "shown": true, "said": [
+          { "ref": "Exod.26.7", "phrase": "열 한폭을 만들찌며", "num": "열 한폭" },
+          { "ref": "Exod.36.14", "phrase": "십 일폭을 만들었으니", "num": "십 일폭" } ] },
+        { "key": "한 벌의 폭", "n": 5, "said": [
+          { "ref": "Exod.26.9", "phrase": "앙장 다섯 폭을 서로 연하며", "num": "다섯 폭" },
+          { "ref": "Exod.36.16", "phrase": "앙장 다섯 폭을 서로 연하며", "num": "다섯 폭" } ] },
+        { "key": "다른 벌의 폭", "n": 6, "said": [
+          { "ref": "Exod.26.9", "phrase": "또 여섯 폭을 서로 연하고", "num": "여섯 폭" },
+          { "ref": "Exod.36.16", "phrase": "또 여섯 폭을 서로 연하고", "num": "여섯 폭" } ] },
+        { "key": "놋 갈고리", "n": 50, "said": [
+          { "ref": "Exod.26.11", "phrase": "놋 갈고리 오십", "num": "오십" },
+          { "ref": "Exod.36.18", "phrase": "놋 갈고리 오십", "num": "오십" } ] }
+      ],
+      "place": {
+        "summary": "성막 위를 덮음. 여섯째 폭 절반은 앞에 접어 드리우고(26:9), 나머지 반 폭은 뒤에(26:12), 좌우로는 한 규빗씩 더 드리움(26:13)",
+        "said": [
+          { "ref": "Exod.26.7", "phrase": "그 성막을 덮는 막 곧 앙장을 염소털로 만들되" },
+          { "ref": "Exod.26.13", "phrase": "이편에 한 규빗, 저편에 한 규빗씩 성막 좌우 양편에 덮어 드리우고" }
+        ]
+      },
+      "note": "펼쳐 놓은 크기입니다. 열한 폭을 나란히 놓고, 다섯 폭과 여섯 폭으로 이은 두 벌 사이를 굵은 선으로 나타냈습니다. 덮여 드리운 모양은 그리지 않았습니다.",
+      "personAt": [25.5, 12]
+    },
+    {
+      "id": "boards", "name": "널판", "sub": "성막을 세우는 널판",
+      "shape": "group", "members": ["boards-south", "boards-north", "boards-west"],
+      "dims": [
+        { "key": "장", "axis": "y", "cubits": 10, "said": [
+          { "ref": "Exod.26.16", "phrase": "각 판의 장은 십 규빗", "num": "십 규빗" },
+          { "ref": "Exod.36.21", "phrase": "각 판의 장은 십 규빗", "num": "십 규빗" } ] },
+        { "key": "광", "axis": "x", "cubits": 1.5, "said": [
+          { "ref": "Exod.26.16", "phrase": "광은 일 규빗 반", "num": "일 규빗 반" },
+          { "ref": "Exod.36.21", "phrase": "광은 일 규빗 반", "num": "일 규빗 반" } ] }
+      ],
+      "missing": "두께는 본문에 없어 면으로만 그렸습니다.",
+      "refs": [
+        { "ref": "Exod.26.15", "phrase": "널판을 만들어 세우되" },
+        { "ref": "Exod.36.20", "phrase": "성막에 세울 널판들을 만들었으니" }
+      ],
+      "place": {
+        "summary": "남편에 스물, 북편에 스물, 뒤 곧 서편에 여섯, 뒤 두 모퉁이에 둘",
+        "said": [
+          { "ref": "Exod.26.18", "phrase": "남편을 위하여 널판 스물을 만들고" },
+          { "ref": "Exod.26.20", "phrase": "북편을 위하여도 널판 스물로 하고" },
+          { "ref": "Exod.26.22", "phrase": "성막 뒤 곧 그 서편을 위하여는 널판 여섯을 만들고" }
+        ],
+        "assumed": "남편과 북편 널판 사이의 폭(10규빗)과 성막이 뜰 안에 놓인 자리는 가정입니다."
+      },
+      "note": "띠(26:26–28)와 은받침(26:19), 촉(26:17)은 치수가 없어 그리지 않았습니다.",
+      "personAt": [1.4, 6.2]
+    },
+    {
+      "id": "boards-south", "name": "남편 널판 스물", "parent": "boards",
+      "shape": "plane", "at": [-0.75, 0, 5], "size": [1.5, 10, 0], "repeat": { "count": 20, "step": [-1.5, 0, 0] },
+      "counts": [
+        { "key": "널판", "n": 20, "shown": true, "said": [
+          { "ref": "Exod.26.18", "phrase": "남편을 위하여 널판 스물", "num": "스물", "mark": "널판 스물" },
+          { "ref": "Exod.36.23", "phrase": "남편에 널판이 이십", "num": "이십", "mark": "널판이 이십" } ] },
+        { "key": "은받침", "n": 40, "said": [
+          { "ref": "Exod.26.19", "phrase": "은받침 마흔", "num": "마흔" },
+          { "ref": "Exod.36.24", "phrase": "은받침 사십", "num": "사십" } ] }
+      ],
+      "derived": { "text": "널판 스물 × 1.5규빗 = 30규빗(계산)", "count": 20, "each": 1.5, "cubits": 30, "axis": "x" },
+      "place": {
+        "summary": "성막의 남편",
+        "said": [ { "ref": "Exod.26.18", "phrase": "남편을 위하여" } ],
+        "assumed": "남편과 북편 널판 사이의 폭(10규빗)과 성막이 뜰 안에 놓인 자리는 가정입니다."
+      },
+      "personAt": [-15, 6.5]
+    },
+    {
+      "id": "boards-north", "name": "북편 널판 스물", "parent": "boards",
+      "shape": "plane", "at": [-0.75, 0, -5], "size": [1.5, 10, 0], "repeat": { "count": 20, "step": [-1.5, 0, 0] },
+      "counts": [
+        { "key": "널판", "n": 20, "shown": true, "said": [
+          { "ref": "Exod.26.20", "phrase": "북편을 위하여도 널판 스물", "num": "스물", "mark": "널판 스물" },
+          { "ref": "Exod.36.25", "phrase": "북편을 위하여도 널판 이십", "num": "이십", "mark": "널판 이십" } ] },
+        { "key": "은받침", "n": 40, "said": [
+          { "ref": "Exod.26.21", "phrase": "은받침 마흔", "num": "마흔" },
+          { "ref": "Exod.36.26", "phrase": "은받침 사십", "num": "사십" } ] }
+      ],
+      "derived": { "text": "널판 스물 × 1.5규빗 = 30규빗(계산)", "count": 20, "each": 1.5, "cubits": 30, "axis": "x" },
+      "place": {
+        "summary": "성막의 북편",
+        "said": [ { "ref": "Exod.26.20", "phrase": "그 북편을 위하여도" } ],
+        "assumed": "남편과 북편 널판 사이의 폭(10규빗)과 성막이 뜰 안에 놓인 자리는 가정입니다."
+      },
+      "personAt": [1.4, -6.2]
+    },
+    {
+      "id": "boards-west", "name": "서편 널판 여섯", "parent": "boards",
+      "shape": "plane", "at": [-30, 0, -3.75], "size": [0, 10, 1.5], "repeat": { "count": 6, "step": [0, 0, 1.5] },
+      "counts": [
+        { "key": "널판", "n": 6, "shown": true, "said": [
+          { "ref": "Exod.26.22", "phrase": "서편을 위하여는 널판 여섯", "num": "여섯", "mark": "널판 여섯" },
+          { "ref": "Exod.36.27", "phrase": "서편을 위하여는 널판 여섯", "num": "여섯", "mark": "널판 여섯" } ] }
+      ],
+      "derived": { "text": "널판 여섯 × 1.5규빗 = 9규빗(계산)", "count": 6, "each": 1.5, "cubits": 9, "axis": "z" },
+      "place": {
+        "summary": "성막 뒤, 곧 서편",
+        "said": [ { "ref": "Exod.26.22", "phrase": "성막 뒤 곧 그 서편을 위하여는" } ],
+        "assumed": "성막이 뜰 안에 놓인 자리는 가정입니다. 양옆의 빈 자리(반 규빗씩)는 모퉁이 널판의 자리입니다."
+      },
+      "personAt": [-31.6, 6]
+    },
+    {
+      "id": "boards-corner", "name": "모퉁이 널판 둘", "parent": "boards",
+      "shape": "none",
+      "noShape": "놓이는 방식이 본문만으로 정해지지 않아 그리지 않았습니다(26:24의 \"두겹 두께\"). 서편 널판 양옆의 빈 자리가 이 널판의 자리입니다.",
+      "counts": [
+        { "key": "널판", "n": 2, "said": [
+          { "ref": "Exod.26.23", "phrase": "널판 둘을 만들되", "num": "둘" },
+          { "ref": "Exod.36.28", "phrase": "널판 둘을 만들되", "num": "둘" } ] },
+        { "key": "서편과 모퉁이의 널판", "n": 8, "said": [
+          { "ref": "Exod.26.25", "phrase": "그 여덟 널판", "num": "여덟" },
+          { "ref": "Exod.36.30", "phrase": "그 널판은 여덟", "num": "여덟" } ] },
+        { "key": "은받침", "n": 16, "said": [
+          { "ref": "Exod.26.25", "phrase": "은받침이 열 여섯", "num": "열 여섯" },
+          { "ref": "Exod.36.30", "phrase": "은받침 열 여섯", "num": "열 여섯" } ] }
+      ],
+      "place": {
+        "summary": "성막 뒤 두 모퉁이",
+        "said": [
+          { "ref": "Exod.26.23", "phrase": "성막 뒤 두 모퉁이 편을 위하여는" },
+          { "ref": "Exod.36.28", "phrase": "장막 뒤 두 모퉁이 편을 위하여는" }
+        ]
+      }
+    },
+    {
+      "id": "veil", "name": "장", "sub": "성소와 지성소를 구별하는 장",
+      "shape": "marker", "marker": "line", "at": [-20, 0, 0], "size": [0, 0, 10],
+      "noDims": "본문에 치수 없음.",
+      "refs": [
+        { "ref": "Exod.26.31", "phrase": "베실로 짜서 장을 만들고" },
+        { "ref": "Exod.36.35", "phrase": "베실로 장을 짜고" }
+      ],
+      "counts": [
+        { "key": "기둥", "n": 4, "said": [
+          { "ref": "Exod.26.32", "phrase": "네 기둥 위에 드리우되", "num": "네" },
+          { "ref": "Exod.36.36", "phrase": "조각목으로 네 기둥을 만들어", "num": "네" } ] }
+      ],
+      "place": {
+        "summary": "갈고리 아래. 성소와 지성소를 구별함",
+        "said": [
+          { "ref": "Exod.26.33", "phrase": "그 장을 갈고리 아래 드리운 후에" },
+          { "ref": "Exod.26.33", "phrase": "성소와 지성소를 구별하리라" }
+        ],
+        "assumed": "입구에서 20규빗 되는 자리로 가정했습니다. 앙장 다섯 폭(5 × 4 = 20규빗)이 성막 앞에서부터 덮여 그 이음매의 갈고리가 여기에 온다고 보고 계산한 값입니다."
+      },
+      "personAt": [-20, 6.5]
+    },
+    {
+      "id": "door", "name": "성막 문의 장", "sub": "문장",
+      "shape": "marker", "marker": "line", "at": [0, 0, 0], "size": [0, 0, 10],
+      "noDims": "본문에 치수 없음.",
+      "refs": [
+        { "ref": "Exod.26.36", "phrase": "성막 문을 위하여 장을 만들고" },
+        { "ref": "Exod.36.37", "phrase": "장막 문을 위하여 장을 만들고" }
+      ],
+      "counts": [
+        { "key": "기둥", "n": 5, "said": [
+          { "ref": "Exod.26.37", "phrase": "기둥 다섯을 조각목으로 만들어", "num": "다섯" },
+          { "ref": "Exod.36.38", "phrase": "문장의 기둥 다섯", "num": "다섯" } ] },
+        { "key": "받침", "n": 5, "said": [
+          { "ref": "Exod.26.37", "phrase": "받침 다섯을 놋으로", "num": "다섯" },
+          { "ref": "Exod.36.38", "phrase": "그 다섯 받침은 놋이었더라", "num": "다섯" } ] }
+      ],
+      "place": {
+        "summary": "성막의 문. 성막의 뒤가 서편이므로 문은 동쪽입니다",
+        "said": [
+          { "ref": "Exod.26.22", "phrase": "성막 뒤 곧 그 서편을 위하여는" },
+          { "ref": "Exod.36.27", "phrase": "장막 뒤 곧 서편을 위하여는" }
+        ],
+        "assumed": "성막이 뜰 안에 놓인 자리는 가정입니다."
+      },
+      "personAt": [1.6, 6.2]
+    },
+    {
+      "id": "altar", "name": "번제단", "sub": "출 27:1의 \"단\"",
+      "shape": "box", "at": [25, 0, 0], "size": [5, 3, 5],
+      "dims": [
+        { "key": "장", "axis": "x", "cubits": 5, "said": [
+          { "ref": "Exod.27.1", "phrase": "장이 오 규빗", "num": "오 규빗" },
+          { "ref": "Exod.38.1", "phrase": "장이 오 규빗", "num": "오 규빗" } ] },
+        { "key": "광", "axis": "z", "cubits": 5, "said": [
+          { "ref": "Exod.27.1", "phrase": "광이 오 규빗", "num": "오 규빗" },
+          { "ref": "Exod.38.1", "phrase": "광이 오 규빗", "num": "오 규빗" } ] },
+        { "key": "고", "axis": "y", "cubits": 3, "said": [
+          { "ref": "Exod.27.1", "phrase": "고는 삼 규빗", "num": "삼 규빗" },
+          { "ref": "Exod.38.1", "phrase": "고는 삼 규빗", "num": "삼 규빗" } ] }
+      ],
+      "refs": [
+        { "ref": "Exod.27.1", "phrase": "단을 만들되" },
+        { "ref": "Exod.38.1", "phrase": "번제단을 만들었으니" }
+      ],
+      "place": {
+        "summary": "성막 문 앞",
+        "said": [
+          { "ref": "Exod.40.6", "phrase": "번제단을 회막의 성막 문 앞에 놓고" },
+          { "ref": "Exod.40.29", "phrase": "회막의 성막 문 앞에 번제단을 두고" }
+        ],
+        "assumed": "문에서 떨어진 거리는 가정입니다(뜰 동쪽 절반의 가운데에 두었습니다)."
+      },
+      "note": "뿔(27:2)과 그물(27:4–5), 채(27:6–7)는 치수가 없어 그리지 않았습니다.",
+      "personAt": [25, 4.6]
+    },
+    {
+      "id": "court", "name": "뜰", "sub": "성막의 뜰",
+      "shape": "plane", "parts": [ { "at": [0, 0, 0], "size": [100, 0, 50], "ground": true } ],
+      "members": ["court-south", "court-north", "court-west", "court-east-sides", "court-gate"], "dimsOn": "bounds",
+      "dims": [
+        { "key": "장", "axis": "x", "cubits": 100, "pair": false,
+          "pairNote": "제작 본문은 뜰 전체의 크기를 따로 적지 않고 변마다 적습니다(38:9–13).",
+          "said": [ { "ref": "Exod.27.18", "phrase": "뜰의 장은 백 규빗", "num": "백 규빗" } ] },
+        { "key": "광", "axis": "z", "cubits": 50, "pair": false,
+          "pairNote": "제작 본문은 뜰 전체의 크기를 따로 적지 않고 변마다 적습니다(38:9–13).",
+          "said": [ { "ref": "Exod.27.18", "phrase": "광은 오십 규빗", "num": "오십 규빗" } ] },
+        { "key": "포장의 고", "axis": "y", "cubits": 5, "said": [
+          { "ref": "Exod.27.18", "phrase": "세마포장의 고는 오 규빗", "num": "오 규빗" },
+          { "ref": "Exod.38.18", "phrase": "고는 뜰의 포장과 같이 오 규빗", "num": "오 규빗", "mark": false } ] }
+      ],
+      "refs": [
+        { "ref": "Exod.27.9", "phrase": "성막의 뜰을 만들찌니" },
+        { "ref": "Exod.38.9", "phrase": "그가 또 뜰을 만들었으니" }
+      ],
+      "place": {
+        "summary": "성막과 단의 사면을 두름",
+        "said": [ { "ref": "Exod.40.33", "phrase": "성막과 단 사면 뜰에 포장을 치고" } ]
+      },
+      "note": "기둥과 받침, 갈고리, 가름대, 말뚝(27:10–19)은 개수와 재료만 있고 치수가 없어 그리지 않았습니다.",
+      "personAt": [53.5, 13]
+    },
+    {
+      "id": "court-south", "name": "뜰 남편의 세마포장", "parent": "court",
+      "shape": "plane", "at": [0, 0, 25], "size": [100, 5, 0],
+      "dims": [
+        { "key": "광", "axis": "x", "cubits": 100, "said": [
+          { "ref": "Exod.27.9", "phrase": "광이 백 규빗의 세마포장", "num": "백 규빗" },
+          { "ref": "Exod.38.9", "phrase": "세마포 포장이 백 규빗", "num": "백 규빗" } ] },
+        { "key": "고", "axis": "y", "cubits": 5, "said": [
+          { "ref": "Exod.27.18", "phrase": "세마포장의 고는 오 규빗", "num": "오 규빗", "mark": false },
+          { "ref": "Exod.38.18", "phrase": "고는 뜰의 포장과 같이 오 규빗", "num": "오 규빗", "mark": false } ] }
+      ],
+      "counts": [
+        { "key": "기둥", "n": 20, "said": [
+          { "ref": "Exod.27.10", "phrase": "그 기둥이 스물이며", "num": "스물" },
+          { "ref": "Exod.38.10", "phrase": "그 기둥이 스물이며", "num": "스물" } ] },
+        { "key": "받침", "n": 20, "said": [
+          { "ref": "Exod.27.10", "phrase": "그 받침 스물은", "num": "스물" },
+          { "ref": "Exod.38.10", "phrase": "그 받침이 스물이니", "num": "스물" } ] }
+      ],
+      "place": { "summary": "뜰의 남편", "said": [ { "ref": "Exod.27.9", "phrase": "뜰 남편에" } ] },
+      "personAt": [44, 26.6]
+    },
+    {
+      "id": "court-north", "name": "뜰 북편의 포장", "parent": "court",
+      "shape": "plane", "at": [0, 0, -25], "size": [100, 5, 0],
+      "dims": [
+        { "key": "광", "axis": "x", "cubits": 100, "said": [
+          { "ref": "Exod.27.11", "phrase": "북편에도 광이 백 규빗의 포장", "num": "백 규빗" },
+          { "ref": "Exod.38.11", "phrase": "북편에도 백 규빗", "num": "백 규빗" } ] },
+        { "key": "고", "axis": "y", "cubits": 5, "said": [
+          { "ref": "Exod.27.18", "phrase": "세마포장의 고는 오 규빗", "num": "오 규빗", "mark": false },
+          { "ref": "Exod.38.18", "phrase": "고는 뜰의 포장과 같이 오 규빗", "num": "오 규빗", "mark": false } ] }
+      ],
+      "counts": [
+        { "key": "기둥", "n": 20, "said": [
+          { "ref": "Exod.27.11", "phrase": "그 기둥이 스물이며", "num": "스물" },
+          { "ref": "Exod.38.11", "phrase": "그 기둥이 스물이며", "num": "스물" } ] },
+        { "key": "받침", "n": 20, "said": [
+          { "ref": "Exod.27.11", "phrase": "그 기둥의 받침 스물은", "num": "스물" },
+          { "ref": "Exod.38.11", "phrase": "그 받침이 스물이니", "num": "스물" } ] }
+      ],
+      "place": { "summary": "뜰의 북편", "said": [ { "ref": "Exod.27.11", "phrase": "그 북편에도" } ] },
+      "personAt": [44, -23.4]
+    },
+    {
+      "id": "court-west", "name": "뜰 서편의 포장", "parent": "court",
+      "shape": "plane", "at": [-50, 0, 0], "size": [0, 5, 50],
+      "dims": [
+        { "key": "광", "axis": "z", "cubits": 50, "said": [
+          { "ref": "Exod.27.12", "phrase": "서편에 광 오십 규빗의 포장", "num": "오십 규빗" },
+          { "ref": "Exod.38.12", "phrase": "서편에 포장은 오십 규빗", "num": "오십 규빗" } ] },
+        { "key": "고", "axis": "y", "cubits": 5, "said": [
+          { "ref": "Exod.27.18", "phrase": "세마포장의 고는 오 규빗", "num": "오 규빗", "mark": false },
+          { "ref": "Exod.38.18", "phrase": "고는 뜰의 포장과 같이 오 규빗", "num": "오 규빗", "mark": false } ] }
+      ],
+      "counts": [
+        { "key": "기둥", "n": 10, "said": [
+          { "ref": "Exod.27.12", "phrase": "그 기둥이 열이요", "num": "열" },
+          { "ref": "Exod.38.12", "phrase": "그 기둥이 열이요", "num": "열" } ] },
+        { "key": "받침", "n": 10, "said": [
+          { "ref": "Exod.27.12", "phrase": "받침이 열이며", "num": "열" },
+          { "ref": "Exod.38.12", "phrase": "받침이 열이며", "num": "열" } ] }
+      ],
+      "place": { "summary": "뜰의 옆, 곧 서편", "said": [ { "ref": "Exod.27.12", "phrase": "뜰의 옆 곧 서편에" } ] },
+      "personAt": [-48, 21]
+    },
+    {
+      "id": "court-east", "name": "뜰 동편", "parent": "court",
+      "shape": "group", "members": ["court-east-sides", "court-gate"], "dimsOn": "bounds",
+      "dims": [
+        { "key": "광", "axis": "z", "cubits": 50, "said": [
+          { "ref": "Exod.27.13", "phrase": "뜰 동편의 광도 오십 규빗", "num": "오십 규빗" },
+          { "ref": "Exod.38.13", "phrase": "동편에도 오십 규빗", "num": "오십 규빗" } ] }
+      ],
+      "derived": { "text": "문 이편 15 + 문의 장 20 + 문 저편 15 = 50규빗(계산)", "sum": [15, 20, 15], "cubits": 50, "axis": "z" },
+      "place": { "summary": "뜰의 동편", "said": [ { "ref": "Exod.27.13", "phrase": "동을 향하여 뜰 동편의" } ] },
+      "personAt": [51.6, 23]
+    },
+    {
+      "id": "court-east-sides", "name": "문 이편과 저편의 포장", "parent": "court-east",
+      "shape": "plane", "parts": [ { "at": [50, 0, 17.5], "size": [0, 5, 15] }, { "at": [50, 0, -17.5], "size": [0, 5, 15] } ],
+      "dims": [
+        { "key": "광", "axis": "z", "cubits": 15, "said": [
+          { "ref": "Exod.27.14", "phrase": "문 이편을 위하여 포장이 십 오 규빗", "num": "십 오 규빗" },
+          { "ref": "Exod.27.15", "phrase": "문 저편을 위하여도 포장이 십 오 규빗", "num": "십 오 규빗" },
+          { "ref": "Exod.38.14", "phrase": "문 이편의 포장이 십 오 규빗", "num": "십 오 규빗" },
+          { "ref": "Exod.38.15", "phrase": "이편, 저편의 포장이 십 오 규빗씩", "num": "십 오 규빗" } ] },
+        { "key": "고", "axis": "y", "cubits": 5, "said": [
+          { "ref": "Exod.27.18", "phrase": "세마포장의 고는 오 규빗", "num": "오 규빗", "mark": false },
+          { "ref": "Exod.38.18", "phrase": "고는 뜰의 포장과 같이 오 규빗", "num": "오 규빗", "mark": false } ] }
+      ],
+      "counts": [
+        { "key": "한 편의 기둥", "n": 3, "said": [
+          { "ref": "Exod.27.14", "phrase": "그 기둥이 셋이요", "num": "셋" },
+          { "ref": "Exod.27.15", "phrase": "그 기둥이 셋이요", "num": "셋" },
+          { "ref": "Exod.38.14", "phrase": "그 기둥이 셋이요", "num": "셋" },
+          { "ref": "Exod.38.15", "phrase": "그 기둥이 셋씩", "num": "셋" } ] },
+        { "key": "한 편의 받침", "n": 3, "said": [
+          { "ref": "Exod.27.14", "phrase": "받침이 셋이요", "num": "셋" },
+          { "ref": "Exod.27.15", "phrase": "받침이 셋이며", "num": "셋" },
+          { "ref": "Exod.38.14", "phrase": "받침이 셋이며", "num": "셋" },
+          { "ref": "Exod.38.15", "phrase": "받침이 셋씩", "num": "셋" } ] }
+      ],
+      "place": {
+        "summary": "뜰 문의 이편과 저편",
+        "said": [ { "ref": "Exod.27.14", "phrase": "문 이편을 위하여" }, { "ref": "Exod.27.15", "phrase": "문 저편을 위하여도" } ],
+        "assumed": "어느 쪽이 \"이편\"인지는 본문에 없어 둘을 가리지 않았습니다."
+      },
+      "personAt": [51.6, 21]
+    },
+    {
+      "id": "court-gate", "name": "뜰 문의 장", "parent": "court-east",
+      "shape": "plane", "at": [50, 0, 0], "size": [0, 5, 20],
+      "dims": [
+        { "key": "장", "axis": "z", "cubits": 20, "said": [
+          { "ref": "Exod.27.16", "phrase": "이십 규빗의 장이 있게 할찌니", "num": "이십 규빗" },
+          { "ref": "Exod.38.18", "phrase": "장은 이십 규빗이요", "num": "이십 규빗" } ] },
+        { "key": "고", "axis": "y", "cubits": 5, "pair": false,
+          "pairNote": "지시 본문(27:16)은 문의 장의 높이를 따로 적지 않습니다. 제작 본문이 뜰의 포장과 같다고 밝힙니다.",
+          "said": [ { "ref": "Exod.38.18", "phrase": "광 곧 고는 뜰의 포장과 같이 오 규빗", "num": "오 규빗" } ] }
+      ],
+      "counts": [
+        { "key": "기둥", "n": 4, "said": [
+          { "ref": "Exod.27.16", "phrase": "그 기둥이 넷이요", "num": "넷" },
+          { "ref": "Exod.38.19", "phrase": "그 기둥은 넷인데", "num": "넷" } ] },
+        { "key": "받침", "n": 4, "said": [
+          { "ref": "Exod.27.16", "phrase": "받침이 넷이며", "num": "넷" },
+          { "ref": "Exod.38.19", "phrase": "그 받침 넷은", "num": "넷" } ] }
+      ],
+      "place": {
+        "summary": "뜰 동편의 문. 양편에 십오 규빗씩의 포장이 있음",
+        "said": [ { "ref": "Exod.27.16", "phrase": "뜰 문을 위하여는" } ]
+      },
+      "personAt": [51.6, 7]
+    },
+    {
+      "id": "incense-altar", "name": "분향할 단", "sub": "금 향단(40:5)",
+      "shape": "box", "at": [-18, 0, 0], "size": [1, 2, 1],
+      "dims": [
+        { "key": "장", "axis": "x", "cubits": 1, "said": [
+          { "ref": "Exod.30.2", "phrase": "장이 일 규빗", "num": "일 규빗" },
+          { "ref": "Exod.37.25", "phrase": "장이 일 규빗", "num": "일 규빗" } ] },
+        { "key": "광", "axis": "z", "cubits": 1, "said": [
+          { "ref": "Exod.30.2", "phrase": "광이 일 규빗", "num": "일 규빗" },
+          { "ref": "Exod.37.25", "phrase": "광이 일 규빗", "num": "일 규빗" } ] },
+        { "key": "고", "axis": "y", "cubits": 2, "said": [
+          { "ref": "Exod.30.2", "phrase": "고는 이 규빗", "num": "이 규빗" },
+          { "ref": "Exod.37.25", "phrase": "고는 이 규빗", "num": "이 규빗" } ] }
+      ],
+      "refs": [
+        { "ref": "Exod.30.1", "phrase": "분향할 단을 만들찌니" },
+        { "ref": "Exod.37.25", "phrase": "분향할 단을 만들었으니" }
+      ],
+      "place": {
+        "summary": "증거궤 앞에 있는 장 밖",
+        "said": [
+          { "ref": "Exod.30.6", "phrase": "증거궤 앞에 있는 장 밖에 두라" },
+          { "ref": "Exod.40.5", "phrase": "금 향단을 증거궤 앞에 두고" },
+          { "ref": "Exod.40.26", "phrase": "금 향단을 회막 안 장 앞에 두고" }
+        ],
+        "assumed": "장에서 떨어진 거리는 가정입니다."
+      },
+      "note": "뿔(30:2)과 금테, 고리, 채(30:3–5)는 치수가 없어 그리지 않았습니다.",
+      "personAt": [-18, 6.5]
+    },
+    {
+      "id": "laver", "name": "물두멍",
+      "shape": "marker", "marker": "spot", "at": [11, 0, 0], "size": [0, 0, 0],
+      "noDims": "본문에 치수 없음.",
+      "refs": [
+        { "ref": "Exod.30.18", "phrase": "물두멍을 놋으로 만들고" },
+        { "ref": "Exod.38.8", "phrase": "놋으로 물두멍을 만들고" }
+      ],
+      "place": {
+        "summary": "회막과 단 사이",
+        "said": [
+          { "ref": "Exod.30.18", "phrase": "그것을 회막과 단 사이에 두고" },
+          { "ref": "Exod.40.7", "phrase": "물두멍을 회막과 단 사이에 놓고" },
+          { "ref": "Exod.40.30", "phrase": "물두멍을 회막과 단 사이에 두고" }
+        ],
+        "assumed": "둘 사이의 정확한 자리는 가정입니다."
+      },
+      "personAt": [11, 2.6]
+    }
+  ]
+}
