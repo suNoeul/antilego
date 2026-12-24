@@ -1,0 +1,28 @@
+{
+  "source": "OpenBible.info Bible Geocoding, data/ancient.jsonl (CC BY 4.0, https://www.openbible.info/geo/)",
+  "revision": "7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f",
+  "sha256": "b8187aa4737e8517ccc090f765d2be11da4c548cd2a59d3cdcb62e952cb8c0f2",
+  "rule": "identifications 가운데 score.time_total 이 가장 높은 것의 class 가 'special' 인 장소와 그 설명",
+  "places": {
+    "a05ee76": "not a place (deity)",
+    "a071cb2": "unknown location",
+    "a2466e4": "not a place (sunrise or a mountain)",
+    "a2526f8": "not a proper name (common noun for ruin)",
+    "a289254": "another name for Bilhah",
+    "a3498b5": "not a place (person)",
+    "a4199a1": "not a place (social class)",
+    "a44c89d": "not a place (describing people rather than a place)",
+    "a49c017": "not a proper name (may be a term for a wooded area)",
+    "a7719f8": "not a proper name (fortress)",
+    "ab786f4": "not a proper name (common noun for \"mountains\" or \"cities\")",
+    "abd2a8d": "not a place (person or common noun)",
+    "abf6e12": "not a place (person)",
+    "ac51ba3": "not a place (person)",
+    "ac5ba1a": "not a place (people group)",
+    "ac9fb6d": "not a place (adjective)",
+    "addc3e7": "not a place (person)",
+    "af0ee3a": "not a place (person)",
+    "af3daeb": "unknown location",
+    "af79c1d": "not a proper name (a class of trading ships)"
+  }
+}
