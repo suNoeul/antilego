@@ -18,11 +18,10 @@
 - **구간 5 (커밋됨)**: 비교 스크린샷 21장(`shots/`, JPEG)과 성능 기록(`shots/perf.json`), 만드는 스크립트 `verify/shots.mjs`, RESULT.md의 중간 판정·추천 기본값·판정 항목.
 - **구간 6 (커밋됨, 다른 Worker가 이어받음)**: 범위 밖 가리기(`mask: true`, 레이어 `outside`·`outside-edge`), 카스피해 덮기(`caspianSea()`, 레이어 `caspian`), 광역 장면 45°, 범례의 "자료 범위 밖" 줄,
   느린 CI 러너에서 실패하던 대기 방식 고침(`stage-driver.mjs`의 `settle()`), `shots.mjs [이름 일부]`.
+- **구간 9 (커밋됨)**: `context-browser.mjs`의 기다리는 조건을 고쳤다(본문 도착까지). `--terrain`이 끝까지 통과한다.
 - **구간 8 (커밋됨)**: 구 표시를 시험하고 채택하지 않기로 했다. 이유와 사진은 RESULT.md의 구간 8, 다시 만드는 스크립트는 `verify/globe.mjs`.
 - **구간 7 (커밋됨)**: `terrain.js`의 `holdView`·`viewHeld`, `addOverlay`·`updateOverlay`·`removeOverlay`(A2의 요청). 쓰는 법은 RESULT.md의 "다른 실험 기능을 위한 진입점".
 - **Mapterhorn 조사 (끝남)**: RESULT.md의 "조사" 절에 모두 적었다. 다시 조사할 필요 없다.
-- **기준선**: 손대기 전 기본 검사는 3,258건 통과(exit 0). `--terrain`은 comparison 44/44, browser 33/33, context-browser 53/54로 **원래부터 1건 실패**한다
-  ("mobile: Ps.23 시대 불특정이면 생략"). 남의 파일이라 고치지 않는다. 최종 보고에 적는다.
 
 ## 내린 판단과 이유
 
@@ -36,9 +35,6 @@
 6. 무대의 버튼 키우기는 `(pointer: coarse), (max-width: 899px)`에 건다. 헤드리스 검사에서 `pointer: coarse`만으로는 좁은 폭을 보장하지 못한다.
 
 ## 남은 일 (이 순서로, 구간마다 전체 검사 뒤 커밋)
-
-### 구간 9 — 기존 지형 검사의 실패 한 건
-- `spikes/10-terrain/verify/context-browser.mjs`의 "mobile: Ps.23 시대 불특정이면 생략". 원인을 조사해 낡은 검사면 고치고, 앱의 결함이면 RESULT.md에 제안으로 남긴다. 고친 뒤 `--terrain` 전체를 끝까지 돌린다.
 
 ### 구간 10 — 무대의 출처 표기 보완
 - RESULT.md의 보완 문구(범위 안 원천 4곳, Copernicus 면책 문장)를 무대 화면 안에 넣는다. `web/index.html`은 건드리지 않고, 바꿀 줄과 바꾼 뒤의 줄을 RESULT.md에 적는다.
