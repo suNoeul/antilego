@@ -45,12 +45,41 @@ export function buildEntries(ctx, review) {
   return out;
 }
 
+/** 제안한 항목이 사전에 이미 그대로 들어 있는가. 반영한 뒤 다시 점검하면 이런 항목은 후보에서 빠진다. */
+export function applied(e, override) {
+  if (e.act === 'ask') return false;
+  if (!override) return Boolean(e.info?.displayed && e.ko === e.info.ko && !e.alt.length && !e.skip.length && !e.at.length);   // 가려져 있던 맞는 표기가 드러난 곳
+  if (e.ko === null) return override.ko === null;
+  const same = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
+  return override.ko === e.ko && same(e.alt, override.alt) && same(e.skip, override.skip) && same(e.at, override.at);
+}
+
+/**
+ * 지금은 다른 장소의 틀린 표기에 가려 보이지 않지만, 그것을 고치면 드러나는 틀린 표기.
+ * 드러난 표기가 맞는 이름의 자리까지 빼앗으므로 함께 빼야 한다. [{ e, spans:[[osis, s, e]] }]
+ */
+export function surfacing(ctx, entries, overrides) {
+  const hidden = entries.filter(e => e.act === 'none' && !e.info.displayed && !ctx.der.overrides[e.pid] && e.info.ko);
+  const bare = { ...overrides };
+  for (const e of hidden) delete bare[e.pid];
+  const { mentions } = trial(ctx, bare).krv, out = [];
+  for (const e of hidden) {
+    const spans = [];
+    for (const [osis, ms] of mentions) for (const m of ms) if (m[2] === e.pid) spans.push([osis, m[0], m[1]]);
+    if (spans.length) out.push({ e, spans });
+  }
+  return out;
+}
+
+/** 판정이 필요한 곳의 지금 표기가 틀렸는가. 그렇다면 판정과 상관없이 지금의 밑줄은 빼야 한다. */
+export const wrongNow = e => e.act === 'ask' && e.info.displayed && ['wrong', 'josa'].includes(e.verdict.verdict);
+
 /** 항목 → 임시 사전. 판정이 필요한 곳은 지금 표기가 틀렸으면 비워 두고, 맞으면 그대로 둔다. */
 export function trialOverrides(ctx, entries) {
   const o = { ...ctx.der.overrides };
   for (const e of entries) {
     if (e.act === 'ok') continue;
-    if (e.act === 'ask') { if (e.info.displayed && ['wrong', 'josa'].includes(e.verdict.verdict)) o[e.pid] = { cat: 'suppress', conf: 0, ko: null }; continue; }
+    if (e.act === 'ask') { if (wrongNow(e)) o[e.pid] = { cat: 'suppress', conf: 0, ko: null }; continue; }
     if (e.ko === null) { o[e.pid] = { cat: 'suppress', conf: 0, ko: null }; continue; }
     o[e.pid] = { cat: 'fix', conf: 1, ko: e.ko, ...(e.alt.length ? { alt: e.alt } : {}), ...(e.skip.length ? { skip: e.skip } : {}), ...(e.at.length ? { at: e.at } : {}) };
   }

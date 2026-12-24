@@ -13,9 +13,10 @@ import { bestSpan, spanCandidates, expectedGenerics } from '../lib/search.mjs';
 import { findAllEn, locateEn, simulateEn, withoutOthersNames, plainName } from '../lib/english.mjs';
 import { judgeKo, namedCount, borrowedKo } from '../lib/detect.mjs';
 import { judgeCoord, km } from '../lib/coords.mjs';
-import { classify, askSpecs, asOverride, diffByPlace } from '../lib/review.mjs';
+import { classify, askSpecs, asOverride, applied, wrongNow, diffByPlace } from '../lib/review.mjs';
 import { quote } from '../lib/markdown.mjs';
 import { mergeDraft } from '../draft.mjs';
+import { compareMentions, compareRefs } from '../lib/context.mjs';
 
 let checks = 0;
 const equal = (a, b, label) => { assert.deepEqual(a, b, label); checks++; };
@@ -162,6 +163,11 @@ equal(classify({ displayed: false, ko: '유브라데', conf: 0.5 }, 'ok', { act:
   equal(ask('skip', { displayed: true, ko: '실로' }, { verses: ['Gen.49.10'] }).rec.skip, ['Gen.49.10'], '판정: 그 절만 뺀다');
   equal(ask('keep', { displayed: true, ko: '구브로' }, { alt: ['깃딤'] }), { rec: null, other: { ko: '구브로', alt: ['깃딤'], skip: [] } }, '판정: 더하지 않기를 권한다');
   equal(asOverride({ ko: null }).cat, 'suppress', '표시하지 않는 항목의 꼴');
+  const e = { act: 'fix', ko: '루스', alt: ['루즈'], skip: [], at: [] };
+  equal([applied(e, { ko: '루스', alt: ['루즈'] }), applied(e, { ko: '루스' }), applied(e, { ko: '벧엘' }), applied(e, undefined)], [true, false, false, false], '사전에 그대로 들어간 제안만 끝난 것으로 본다');
+  equal(applied({ ...e, alt: [], info: { displayed: true, ko: '루스' } }, undefined), true, '가려져 있던 맞는 표기가 드러난 곳에는 할 일이 없다');
+  equal([{ verdict: 'wrong' }, { verdict: 'ok' }].map(verdict => wrongNow({ act: 'ask', info: { displayed: true }, verdict })), [true, false], '판정 전이라도 틀린 밑줄은 가려낸다');
+  equal([applied({ ...e, ko: null }, { ko: null }), applied({ ...e, act: 'ask' }, { ko: '루스', alt: ['루즈'] })], [true, false], '표시하지 않기로 한 곳은 끝난 것이고, 판정 항목은 남는다');
 }
 {
   const m = (...x) => new Map([['X', x]]);
@@ -178,6 +184,14 @@ equal(classify({ displayed: false, ko: '유브라데', conf: 0.5 }, 'ok', { act:
 }
 equal(quote({ text: '브엘세바와 에셈과 돌랏과', mark: [[6, 8]], now: [[6, 9]] }), '브엘세바와 **에셈**~~과~~ 돌랏과', '인용: 조사만 취소선');
 
+// ── 배포된 자료와의 대조 ─────────────────────────────────────────────────────
+{
+  const web = { 'Gen.2.8': [{ s: 9, e: 11, p: 'eden' }], 'Gen.2.10': [{ s: 3, e: 5, p: 'eden' }, { s: 7, e: 9, p: 'eden' }] };
+  equal(compareMentions(new Map([['Gen.2.8', [[9, 11, 'eden']]], ['Gen.2.10', [[3, 5, 'eden']]]]), web), { mentions: 2, diffVerses: 1 }, '밑줄 하나가 빠진 절을 센다');
+  equal(compareRefs({ krv: { eden: [['Gen', 2, 8], ['Gen', 2, 10]] } }, { krv: web }), { krv: { pairs: 2, missing: 0, extra: 0 } }, '색인: 같은 절의 두 밑줄은 한 짝이다');
+  equal(compareRefs({ krv: { eden: [['Gen', 2, 8]], nod: [['Gen', 4, 16]] } }, { krv: web }), { krv: { pairs: 2, missing: 1, extra: 1 } }, '색인: 빠진 짝과 남는 짝을 센다');
+}
+
 // ── 사전 초안 ───────────────────────────────────────────────────────────────
 {
   const file = 'data/derived/places.ko.overrides.json', c = (id, key, entry, more = {}) => ({ id, confidence: '상', needs_decision: false, proposal: { file, key, entry }, ...more });
@@ -188,6 +202,8 @@ equal(quote({ text: '브엘세바와 에셈과 돌랏과', mark: [[6, 8]], now: 
   equal(mergeDraft({ j: { ko: '유대', at: ['Luke.4.44'] } }, [group, ...list], { withAsk: true, confidence: ['상', '중'] }).overrides,
     { j: { ko: '유대', at: ['Luke.4.44', 'Mark.3.8'] }, a: { ko: '가', alt: ['나'], skip: ['Rev.3.12'] }, b: { ko: '다' }, n: { cat: 'suppress', conf: 0, ko: null } }, '해석 묶음은 이미 고친 표기를 지키고 절만 합친다');
   equal(mergeDraft({}, [group], {}).used, [], '판정 전의 묶음은 넣지 않는다');
+  const wrong = { id: 'D2-010', confidence: '중', needs_decision: true, proposal: { file, key: 'w', entry: { ko: '판결 골짜기' }, interim: { cat: 'suppress', conf: 0, ko: null } } };
+  equal([{}, { withAsk: true }].map(o => mergeDraft({}, [wrong], o).overrides.w.ko), [null, '판결 골짜기'], '판정 전에는 틀린 밑줄만 뺀다');
 }
 
 // ── 후보 목록과 판단 기록의 짜임 ─────────────────────────────────────────────

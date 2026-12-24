@@ -37,7 +37,7 @@ export function summarize(ctx, R) {
     proposals: { accepted_as_is: entries.length - human.length, human_fix: fixes.length, human_fix_same_main: fixes.length - wrongKo.length, no_name_in_text: human.filter(e => e.act === 'none').length } };
 
   return {
-    checked: '2026-12-24', reproduction: ctx.repro, outside_source: outsideSource(ctx),
+    checked: '2026-12-24', reproduction: ctx.repro, place_refs: ctx.refs, outside_source: outsideSource(ctx),
     places: { openbible: ctx.ob.size, shown: Object.keys(ctx.web.places).length, hidden: hidden.length, shown_after: R.T.shown.size },
     pairs: tally([...ctx.sim.status.values()], s => s),
     candidates: C.length, needs_decision: C.filter(c => c.needs_decision).length, types, change,
