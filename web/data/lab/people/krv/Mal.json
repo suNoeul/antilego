@@ -1,0 +1,14 @@
+{"book":"Mal","version":"krv",
+"marks":{
+"1":[[1,6,9,0],[2,78,80,1],[2,96,98,1]],
+"4":[[4,28,30,2],[5,31,34,3]]},
+"people":[
+{"id":"H4401","sex":"M","names":{"말라기":"Malachi"},"first":"Mal.1.1"},
+{"id":"H3478","sex":"M","names":{"야곱":"Jacob","이스라엘":"Israel"},"first":"Gen.25.26","father":"이삭","mother":"리브가","same":{"야곱":[1,[0]]}},
+{"id":"H4872","sex":"M","names":{"모세":"Moses"},"first":"Exod.2.10","father":"아므람","mother":"요게벳"},
+{"id":"H0452G","sex":"M","names":{"엘리야":"Elijah"},"first":"1Kgs.17.1","same":{"엘리야":[3,[1,2,3]]}}],
+"others":[
+["M",null,null,"Matt.1.15"],
+["M","여로함",null,"1Chr.8.27"],
+["M",null,null,"Ezra.10.21"],
+["M",null,null,"Ezra.10.26"]]}

@@ -1,0 +1,14 @@
+{"book":"1Pet","version":"krv",
+"marks":{
+"1":[[1,12,15,0]],
+"3":[[6,0,2,1],[6,4,8,2],[20,7,9,3]],
+"5":[[12,14,18,4],[13,38,40,5]]},
+"people":[
+{"id":"G4074G","sex":"M","names":{"베드로":"Peter","시몬":"Simon","시몬 베드로":"Simon Peter","바요나 시몬":"Simon Simon","게바":"Cephas","시므온":"Simeon"},"first":"Matt.4.18","father":"요한"},
+{"id":"H8283","sex":"F","names":{"사래":"Sarai","사라":"Sarah"},"first":"Gen.11.29","father":"데라"},
+{"id":"H0085","sex":"M","names":{"아브람":"Abram","아브라함":"Abraham"},"first":"Gen.11.26","father":"데라"},
+{"id":"H5146","sex":"M","names":{"노아":"Noah"},"first":"Gen.5.29","father":"라멕","same":{"노아":[1,[0]]}},
+{"id":"G4609","sex":"M","names":{"실라":"Silas","실루아노":"Silvanus"},"first":"Acts.15.22"},
+{"id":"G3138","sex":"M","names":{"마가":"Mark","요한":"John"},"first":"Acts.12.12","mother":"마리아"}],
+"others":[
+["F","슬로브핫",null,"Num.26.33"]]}
