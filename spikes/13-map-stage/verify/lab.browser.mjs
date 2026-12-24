@@ -225,6 +225,20 @@ try {
       && [...d.querySelectorAll('button, .stage-note, .stage-attr')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })`),
       '모바일 폭에서 가로 넘침 없음, 조작부가 화면 안');
     check(await js('return [...document.querySelectorAll("#stage .stage-head button, #stage .stage-foot button")].every(b => b.getBoundingClientRect().height >= 40)'), '모바일에서 무대 조작 버튼 높이 40px 이상');
+    // 원천별 출처: 접어 두고, 펴면 지도 위에 뜬다. Esc는 이것부터 닫는다.
+    const src = () => js(`const d = document.getElementById('stage-src'), b = d.querySelector('.stage-src-body'), r = b.getBoundingClientRect(), t = b.textContent;
+      return { open: d.open, stage: document.getElementById('stage').open, shown: b.checkVisibility(), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+        flat: b.scrollWidth <= b.clientWidth && document.getElementById('stage').scrollWidth <= innerWidth, top: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)),
+        names: ['Copernicus WorldDEM-30', '책임을 지지 않습니다', 'METI and NASA', 'INGV', 'Regione Siciliana', 'Regione Autonoma della Sardegna', '키프로스 토지측량국', 'IGN', 'Natural Earth'].filter(n => !t.includes(n)),
+        tap: d.querySelector('summary').getBoundingClientRect().height, focus: document.activeElement === d.querySelector('summary') }`);
+    let from = await src();
+    check(!from.open && !from.shown && from.tap >= 24, `출처는 접힌 채로 시작, 누르는 높이 ${from.tap}px`);
+    await clickSel(c, '#stage-src summary');
+    from = await src();
+    check(from.open && from.shown && from.inside && from.flat && from.top && from.names.length === 0, `출처를 펴면 화면 안에서 지도 위에 뜨고, 범위 안 원천과 면책 문장이 다 있음${from.names.length ? ' (빠짐: ' + from.names.join() + ')' : ''}`);
+    await key(c, 'Escape');
+    from = await src();
+    check(!from.open && from.stage && from.focus, 'Esc는 출처만 닫고 무대는 그대로 둠');
     await clickSel(c, '#stage-close');
     s = await stage();
     check(!s.open && s.home && same(mobile, await view()), '모바일에서 닫으면 읽던 자리 복귀');

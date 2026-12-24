@@ -15,13 +15,23 @@
   padding: 8px 12px;
 }
 .stage-head { border-bottom: 1px solid var(--line); padding-top: max(8px, env(safe-area-inset-top)); }
-.stage-foot { flex-wrap: wrap; border-top: 1px solid var(--line); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+.stage-foot { position: relative; flex-wrap: wrap; border-top: 1px solid var(--line); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
 .stage-note, .stage-attr { margin: 0; min-width: 0; line-height: 1.5; }
 .stage-note { font-size: 12px; color: var(--ink); }
-.stage-attr { font-size: 11px; color: var(--muted); }
-.stage-attr a { color: var(--accent); }
+.stage-attr { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11px; color: var(--muted); }
+.stage-attr a, .stage-src summary { color: var(--accent); }
+/* 원천별 출처: 접어 두고, 펴면 지도 위에 뜬다. 아래쪽 조작부의 높이는 바뀌지 않는다. */
+.stage-src summary { cursor: pointer; }
+.stage-src-body {
+  position: absolute; left: 12px; bottom: calc(100% + 8px); z-index: 3;
+  box-sizing: border-box; width: min(520px, calc(100% - 24px)); max-height: 50vh; overflow: auto; overscroll-behavior: contain;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel-bg); color: var(--ink); box-shadow: 0 6px 24px rgba(30, 24, 16, .2);
+}
+.stage-src-body p { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.stage-src-body p + p { margin-top: 6px; }
 /* 지도 캔버스에서 비는 곳(세계의 끝과 지평선 사이)은 바다색이 아니라 지평선 색으로 둔다. terrain.js의 SKY와 같은 값이다. */
-.stage-map { position: relative; flex: 1 1 auto; min-height: 0; background: #f1ece0; }
+.stage-map { position: relative; isolation: isolate; flex: 1 1 auto; min-height: 0; background: #f1ece0; }
 [data-theme="dark"] .stage-map { background: #2b2a25; }
 .stage-map .terrain-map { position: absolute; inset: 0; font-family: var(--sans); }
 .stage-ctl { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
@@ -48,6 +58,8 @@
 /* 손가락으로 누르는 화면(터치, 좁은 폭)에서는 버튼을 키운다. */
 @media (pointer: coarse), (max-width: 899px) {
   .stage .zbtn { min-width: 40px; height: 40px; }
+  .stage-attr { align-items: center; }
+  .stage-src summary { padding: 8px 0; }
 }
 @media (max-width: 899px) {
   .stage { inset: 0; border: 0; border-radius: 0; }

@@ -11,6 +11,8 @@ const wait = async code => {
   for (let i=0;i<160;i++) { if (await js(`return !!(${code})`)) return; await sleep(100); }
   throw new Error('Timeout: ' + code);
 };
+// 장을 옮기면 지도는 먼저(본문이 비면서 화면 크기 감지가 다시 그린다), 안내문은 본문을 받은 뒤에 바뀐다. 둘 다 끝날 때까지 기다린다.
+const arrive = ref => wait(`__antilego.terrain?.key===${JSON.stringify(ref + '/')} && !!__antilego.state.data`);
 const picture = async name => { if (process.env.SHOTS_DIR) await shot(c,join(process.env.SHOTS_DIR,name+'.png')); };
 const wide = async () => {
   await js('__antilego.terrain.map.jumpTo({center:[33.6,31],zoom:5,pitch:0,bearing:0})');
@@ -80,14 +82,14 @@ try {
     check(await js(`return ${visible}.every(el=>+getComputedStyle(el).opacity===1 && +getComputedStyle(el.firstChild).opacity===.72)`),`${tag}: 지형 가림 처리에도 배경 진하기 고정`);
     await picture(tag+'-context-tilted');
     check(await js('return document.documentElement.scrollWidth<=innerWidth'),`${tag}: 가로 넘침 없음`);
-    await js('location.hash="#Matt.2"'); await wait('__antilego.terrain?.key==="Matt.2/"');
+    await js('location.hash="#Matt.2"'); await arrive('Matt.2');
     check(await js('const names=__antilego.terrain.contextMarkers.map(m=>m.label);return names.includes("갈릴리")&&!names.includes("이스라엘 지파 연합")'),`${tag}: 새 시대 이름으로 교체`);
     for (const ref of ['Ps.23','Gen.1']) {
-      await js(`location.hash=${JSON.stringify('#'+ref)}`); await wait(`__antilego.terrain?.key===${JSON.stringify(ref+'/')}`);
+      await js(`location.hash=${JSON.stringify('#'+ref)}`); await arrive(ref);
       check(await js('return __antilego.terrain.contextMarkers.length===0 && document.getElementById("region-context-note").hidden'),`${tag}: ${ref} 시대 불특정이면 생략`);
     }
     // 간단 지도도 같은 배경 이름을 그린다. 광역 본문 장면의 실제 SVG 렌더 확인.
-    await js('location.hash="#Acts.13"'); await wait('__antilego.terrain?.key==="Acts.13/"');
+    await js('location.hash="#Acts.13"'); await arrive('Acts.13');
     await clickSel(c,'#map-mode'); await sleep(250);
     check(await js('return !__antilego.terrain && document.querySelectorAll("#map .context-label").length>0'),`${tag}: SVG에서도 영역 off 배경 표시`);
     check(await js('return Array.from(document.querySelectorAll("#map .context-label")).every(el=>getComputedStyle(el).fontSize==="14px" && +getComputedStyle(el).opacity===.72)'),`${tag}: SVG도 같은 크기·진하기`);
