@@ -1,10 +1,13 @@
 // 단위와 화폐 각주. ?lab=units 로 켠다(Spike 18).
 // 본문의 단위 말(삼백 규빗, 한 데나리온, 제 육시 …)을 누르면 그 절 바로 아래에 한두 줄 풀이를 펼친다.
 // 표시 위치와 수량은 미리 만들어 둔 데이터(web/data/lab/units/)를 쓰고, 본문을 훑어 찾지 않는다.
+// 다른 실험 기능(본문 치수 등)이 먼저 붙였거나 나중에 걷어 간 자리는 그 기능의 것이다. 그래서
+//   - 표시 요소를 변수에 들고 있지 않는다. 풀이에 쓸 정보는 요소의 data- 속성에, 펼친 상태는 aria-expanded 에 둔다
+//   - 붙이지 못한 단위(annotate 의 skipped)는 오류가 아니며, 다른 방식으로 다시 보여 주지 않는다
 const V = '__V__';
 
 export async function init(app, lab) {
-  const [{ annotate, verseText }, { describe }] = await Promise.all([
+  const [{ annotate, unannotate, verseText }, { describe }] = await Promise.all([
     import(`./annotate.js?v=${V}`), import(`./units/core.js?v=${V}`),
   ]);
   lab.css('units.css');
@@ -19,12 +22,13 @@ export async function init(app, lab) {
     return files.get(f);
   };
   const seen = window.__labUnits = { chapter: null, applied: 0, skipped: 0 };   // 검사용
-  let turn = 0, dict = null, open = null;           // open: { el, note } — 펼친 풀이는 하나뿐이다
-  const infoOf = new WeakMap();                     // 표시 요소 → { t, unit, qty, note }
+  let turn = 0, dict = null;
+  const openNote = () => root.querySelector('.unit-note');                      // 펼친 풀이는 하나뿐이다
+  const openMark = () => root.querySelector('.unit[aria-expanded="true"]');     // 그사이 걷혔으면 null
 
   lab.on('chapter', async ({ book, ch, ver }) => {
     const mine = ++turn;
-    open = null; live.textContent = '';
+    close(false); unannotate(root, 'units');
     try {
       dict = await load('dict');
       const rows = dict.versions.includes(ver) ? (await load(ver))[`${book}.${ch}`] || [] : [];
@@ -37,30 +41,35 @@ export async function init(app, lab) {
         if (!p) continue;
         const { text } = verseText(p);
         const same = list.filter(r => text.slice(r.s, r.e) === r.t);   // 본문이 바뀌었으면 그 표시는 붙이지 않는다
-        const { applied, skipped } = annotate(p, same, () => {
+        const { applied, skipped } = annotate(p, same, r => {
           const el = document.createElement('span');                    // 단추 요소는 줄 끝에서 나뉘지 않아 긴 말 앞에 빈칸이 생긴다
           el.className = 'unit'; el.tabIndex = 0;
           el.setAttribute('role', 'button'); el.setAttribute('aria-expanded', 'false');
+          el.dataset.unit = r.unit;
+          if (r.qty != null) el.dataset.qty = JSON.stringify(r.qty);
+          if (r.note) el.dataset.note = r.note;
           return el;
         }, 'units');
-        for (const { range, el } of applied) infoOf.set(el, range);
         seen.applied += applied.length; seen.skipped += skipped.length + list.length - same.length;
       }
     } catch (err) { console.warn('[units] 단위 풀이 자료를 불러오지 못했습니다.', err); }
   });
 
+  // 표시 요소에 적어 둔 것만으로 풀이를 만든다. 본문의 말은 요소의 글자 그대로다.
+  const infoOf = ({ textContent, dataset }) => ({ t: textContent, unit: dataset.unit, qty: dataset.qty ? JSON.parse(dataset.qty) : null, note: dataset.note || null });
+
   function close(refocus) {
-    if (!open) return;
-    const { el, note } = open; open = null;
-    note.remove(); live.textContent = '';
+    const el = openMark();
+    openNote()?.remove(); live.textContent = '';
+    if (!el) return;
     el.setAttribute('aria-expanded', 'false'); el.removeAttribute('aria-controls');
-    if (refocus && el.isConnected) el.focus({ preventScroll: true });
+    if (refocus) el.focus({ preventScroll: true });
   }
 
   function show(el) {
-    const again = open?.el === el;
+    const again = el === openMark();
     close(false);
-    const d = !again && infoOf.has(el) && describe(infoOf.get(el), dict);
+    const d = !again && dict && describe(infoOf(el), dict);
     if (!d) return;
     const line = (cls, ...kids) => { const p = document.createElement('p'); p.className = cls; p.append(...kids.filter(Boolean)); return p; };
     const strong = document.createElement('b'); strong.textContent = d.head;
@@ -74,16 +83,16 @@ export async function init(app, lab) {
       line('unit-src', `${d.varies ? '크기는 자료에 따라 다릅니다. ' : ''}근거: ${d.src.join(', ')}`), x);
     el.closest('.verse').after(note);
     el.setAttribute('aria-expanded', 'true'); el.setAttribute('aria-controls', note.id);
-    open = { el, note };
     live.textContent = [d.head, d.value, d.text].filter(Boolean).join('. ');
-    keepInView(note);
+    keepInView(el, note);
   }
 
-  // 풀이가 화면 아래나 지도 시트 뒤로 숨으면 보일 만큼만 올린다.
-  function keepInView(note) {
-    const sheet = document.getElementById('panel')?.getBoundingClientRect();
-    const covers = sheet && sheet.height > 0 && sheet.width >= innerWidth - 1 && sheet.top > 0 && sheet.top < innerHeight;
-    const over = note.getBoundingClientRect().bottom + 12 - (covers ? sheet.top : innerHeight);
+  // 풀이가 화면 아래, 열린 시트(지도·치수), 떠 있는 단추에 가리면 보일 만큼만 올린다. 누른 말은 화면 밖으로 밀어내지 않는다.
+  function keepInView(el, note) {
+    const r = note.getBoundingClientRect();
+    const covers = [...document.body.children].filter(x => getComputedStyle(x).position === 'fixed').map(x => x.getBoundingClientRect())
+      .filter(b => b.height && b.left < r.right && b.right > r.left && b.top > innerHeight / 4).map(b => b.top);
+    const over = Math.min(r.bottom + 12 - Math.min(innerHeight, ...covers), el.getBoundingClientRect().top - 60);
     if (over > 0) scrollBy({ top: over, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
@@ -93,6 +102,6 @@ export async function init(app, lab) {
   });
   root.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('unit')) { e.preventDefault(); show(e.target); }
-    else if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); close(true); }   // 지도까지 닫히지 않게 여기서 멈춘다
+    else if (e.key === 'Escape' && openNote()) { e.preventDefault(); e.stopPropagation(); close(true); }   // 지도까지 닫히지 않게 여기서 멈춘다
   });
 }
