@@ -1,7 +1,8 @@
 // 인물 자료 검사 (브라우저 없음). TIPNR 원본 없이, 저장소에 있는 파일만으로 확인한다.
 //   data/derived/people.ko.json            자동 연결 + 오버라이드 결과 (link_ko.py)
 //   data/derived/people.ko.overrides.json  본문을 읽고 고친 것. 항목마다 근거 구절이 있다
-import { readFile } from 'node:fs/promises';
+//   web/data/lab/people/krv/<책>.json      화면이 읽는 자료 (build_web.py)
+import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -116,6 +117,60 @@ const ko = await load('data/derived/people.ko.json');
     .map(x => `${x.id} ${x.cat}`), '적지 않기로 한 부모는 없고, 적기로 한 부모는 있다');
   none(Object.entries(ko.people).filter(([, p]) => ['father', 'mother'].some(w => p[w] && !ko.people[p[w]])).map(([id]) => id),
     '부모로 적힌 사람도 모두 인물 자료에 있다');
+}
+
+// ---------------------------------------------------------------- 3. 화면 자료
+{
+  const dir = 'web/data/lab/people/krv/', books = (await load('web/data/index.json')).books.map(b => b.id);
+  const files = (await readdir(root + dir)).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5));
+  check(JSON.stringify([...files].sort()) === JSON.stringify([...books].sort()), `성경 ${books.length}권마다 화면 자료가 하나씩 있다`, files.length);
+
+  // 사람마다: 표기 → 그 표기로 나온 절들. 연결 결과에서 직접 센다.
+  const where = new Map(), order = new Map(books.map((b, i) => [b, i]));
+  const keys = Object.keys(ko.marks).map(k => k.split('.')).sort((a, b) => order.get(a[0]) - order.get(b[0]) || a[1] - b[1]);
+  for (const [book, ch] of keys) for (const [v, s, e, id] of ko.marks[`${book}.${ch}`]) {
+    const word = (await chapter('krv', `${book}.${ch}`)).get(v).text.slice(s, e);
+    if (!where.has(id)) where.set(id, new Map());
+    const own = where.get(id);
+    if (!own.has(word)) own.set(word, []);
+    own.get(word).push(`${book}.${ch}.${v}`);
+  }
+  const holders = new Map();                          // 표기 → 그 표기를 쓰는 사람들
+  for (const [id, own] of where) for (const w of own.keys()) holders.set(w, [...(holders.get(w) || []), id]);
+  const bookOrder = (a, b) => { const [x, y] = [a.split('.'), b.split('.')]; return order.get(x[0]) - order.get(y[0]) || x[1] - y[1] || x[2] - y[2]; };
+
+  const marks = [], persons = [], firsts = [], parents = [], sames = [], sizes = [];
+  let bytes = 0;
+  for (const book of files) {
+    const raw = await readFile(root + dir + book + '.json', 'utf8'), web = JSON.parse(raw);
+    bytes += Buffer.byteLength(raw); sizes.push(Buffer.byteLength(raw));
+    const mine = Object.fromEntries(Object.entries(ko.marks).filter(([k]) => k.split('.')[0] === book));
+    const back = Object.fromEntries(Object.entries(web.marks).map(([ch, ms]) => [`${book}.${ch}`, ms.map(([v, s, e, n]) => [v, s, e, web.people[n]?.id])]));
+    for (const k of new Set([...Object.keys(mine), ...Object.keys(back)]))
+      if (JSON.stringify(mine[k]?.map(m => m.slice(0, 4))) !== JSON.stringify(back[k])) marks.push(k);
+    for (const p of web.people) {
+      const own = where.get(p.id), src = ko.people[p.id], at = `${book} ${p.id}`;
+      if (!own || !src || p.sex !== src.sex || JSON.stringify(Object.keys(p.names).sort()) !== JSON.stringify([...own.keys()].sort())
+        || Object.entries(p.names).some(([w, en]) => !src.names.find(n => n.ko === w)?.en.includes(en))) { persons.push(at); continue; }
+      if (p.first !== [...own.values()].flat().sort(bookOrder)[0]) firsts.push(`${at} ${p.first}`);
+      for (const w of ['father', 'mother'])
+        if (Boolean(p[w]) !== Boolean(src[w]) || (p[w] && !where.get(src[w])?.has(p[w]))) parents.push(`${at} ${w} ${p[w]}`);
+      for (const w of own.keys()) {
+        if (!own.get(w).some(r => r.startsWith(book + '.'))) continue;
+        const others = holders.get(w).filter(q => q !== p.id), said = p.same?.[w];
+        const refs = new Set(others.map(q => where.get(q).get(w)[0]));
+        if ((said?.[0] || 0) !== others.length || (said && (said[1].length !== Math.min(3, others.length)
+          || said[1].some(i => !web.others[i] || !refs.has(web.others[i][3]))))) sames.push(`${at} ${w}`);
+      }
+    }
+  }
+  none(marks, '화면 자료의 표시 위치와 인물이 연결 결과와 같다');
+  none(persons, '카드의 이름·영어 이름·성별이 연결 결과와 같다');
+  none(firsts, '처음 나오는 곳은 그 사람이 맨 먼저 표시된 절이다');
+  none(parents, '카드의 부모 이름은 그 부모가 실제로 쓰는 표기다');
+  none(sames, '이름이 같은 사람의 수와, 그 이름이 적힌 절이 맞다');
+  const kb = n => Math.round(n / 1024);
+  check(bytes < 1024 * 1024 && Math.max(...sizes) < 256 * 1024, `크기: 모두 ${kb(bytes)} KB, 가장 큰 책 ${kb(Math.max(...sizes))} KB (1 MB, 256 KB 아래)`);
 }
 
 console.log(`People unit: ${count - failures.length}/${count} PASS`);

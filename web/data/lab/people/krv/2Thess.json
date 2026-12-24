@@ -1,0 +1,10 @@
+{"book":"2Thess","version":"krv",
+"marks":{
+"1":[[1,0,2,0],[1,4,8,1],[1,10,13,2]],
+"3":[[17,2,4,0]]},
+"people":[
+{"id":"G3972G","sex":"M","names":{"사울":"Saul","바울":"Paul"},"first":"Acts.7.58"},
+{"id":"G4609","sex":"M","names":{"실라":"Silas","실루아노":"Silvanus"},"first":"Acts.15.22"},
+{"id":"G5095G","sex":"M","names":{"디모데":"Timothy"},"first":"Acts.16.1","mother":"유니게"}],
+"others":[
+]}

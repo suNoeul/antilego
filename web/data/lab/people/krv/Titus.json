@@ -1,0 +1,13 @@
+{"book":"Titus","version":"krv",
+"marks":{
+"1":[[1,22,24,0],[4,20,22,1]],
+"3":[[12,3,6,2],[12,8,11,3],[13,4,6,4],[13,10,13,5]]},
+"people":[
+{"id":"G3972G","sex":"M","names":{"사울":"Saul","바울":"Paul"},"first":"Acts.7.58"},
+{"id":"G5103","sex":"M","names":{"디도":"Titus"},"first":"2Cor.2.13"},
+{"id":"G0734","sex":"M","names":{"아데마":"Artemas"},"first":"Titus.3.12"},
+{"id":"G5190","sex":"M","names":{"두기고":"Tychicus"},"first":"Acts.20.4"},
+{"id":"G2211","sex":"M","names":{"세나":"Zenas"},"first":"Titus.3.13"},
+{"id":"G0625","sex":"M","names":{"아볼로":"Apollos"},"first":"Acts.18.24"}],
+"others":[
+]}

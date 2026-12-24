@@ -1,0 +1,56 @@
+/* 인물 각주 (?lab=people). 지명(갈색)보다 조용한 청회색. 밑줄은 쓰지 않는다 (Spike 02). */
+:root { --person: #4a6070; }
+[data-theme="dark"] { --person: #a9bccb; }
+
+.read { position: relative; }
+.person { color: var(--person); border-radius: 3px; padding: 0 2px; margin: 0 -2px; cursor: pointer; }
+.person:hover { background: var(--hl-soft); }
+.person[aria-expanded="true"] { background: var(--hl); }
+.person:focus-visible, .person-card button:focus-visible, .person-card summary:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+
+/* 카드. 위 막대(20)와 읽던 곳으로(25)보다 아래, 본문보다 위에 놓인다. */
+.person-card {
+  position: absolute; z-index: 15; box-sizing: border-box;
+  width: min(340px, 100%); padding: 14px 16px 12px;
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--pick-shadow);
+  font: 13px/1.6 var(--sans);
+}
+.person-card:focus { outline: none; }
+.person-card :where(p, dl, dd) { margin: 0; }
+.person-name { margin: 0; padding-right: 28px; font: 600 17px/1.4 var(--serif); }
+.person-en { margin-left: 4px; font: 13px/1.4 var(--sans); color: var(--context-label); }
+.person-child { margin-top: 2px; }
+.person-x {
+  position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 6px; background: none; color: var(--context-label); font: 18px/1 var(--sans); cursor: pointer;
+}
+.person-facts { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 12px; margin-top: 10px; }
+.person-facts dt { color: var(--context-label); font-size: 12px; line-height: 1.75; white-space: nowrap; }
+.person-facts dd { min-width: 0; }
+.person-verses { max-height: 156px; margin-top: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.person-ch > span, .person-ch > summary { color: var(--context-label); font-size: 12px; }
+.person-ch > span { display: inline-block; min-width: 34px; }
+.person-ch > summary { padding: 3px 0; cursor: pointer; }
+.person-ref {
+  min-width: 26px; padding: 2px 5px; border: 0; border-radius: 4px; background: none;
+  color: var(--accent); font: inherit; text-align: center; cursor: pointer;
+}
+.person-facts dd > .person-ref { margin-left: -5px; }
+.person-ref:hover, .person-x:hover { background: var(--hl-soft); }
+.person-ref[aria-current] { background: var(--hl); }
+.person-same { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--context-label); }
+
+/* 지도 쪽의 "읽던 곳으로"가 떠 있으면 하나만 보인다. */
+#reading-return:not([hidden]) + .people-return { display: none; }
+
+@media (pointer: coarse) {
+  .person-ref { min-width: 38px; min-height: 38px; }
+  .person-x { width: 40px; height: 40px; top: 4px; right: 4px; }
+  .person-ch > summary { padding: 9px 0; }
+}
+
+/* 꼬리말의 출처 한 줄. 위 출처 줄에 이어 붙는다. */
+.attr .attr-people { border-top: 0; padding-top: 4px; }

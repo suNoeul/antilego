@@ -1,0 +1,11 @@
+{"book":"Joel","version":"krv",
+"marks":{
+"1":[[1,6,9,0],[1,14,16,1]]},
+"people":[
+{"id":"H6602","sex":"M","names":{"브두엘":"Pethuel"},"first":"Joel.1.1","same":{"브두엘":[1,[0]]}},
+{"id":"H3100T","sex":"M","names":{"요엘":"Joel"},"first":"Joel.1.1","father":"브두엘","same":{"요엘":[13,[1,2,3]]}}],
+"others":[
+["M","나홀","밀가","Gen.22.22"],
+["M","사무엘",null,"1Sam.8.2"],
+["M",null,null,"1Chr.15.7"],
+["M",null,null,"1Chr.23.8"]]}
