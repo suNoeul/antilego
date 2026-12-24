@@ -49,13 +49,16 @@
 | Claude (LEAD) | `web/lab.js`, `spikes/12-lab-host` | 실험 기능 틀(`?lab=`), 검사 실행기 포트, 트랙 병합·배포 | 2026-12-24 |
 | Claude Worker | `spikes/13-map-stage`, `web/lab/stage*`, `web/terrain.js` | A1 지도 무대 | 2026-12-24 |
 | Claude Worker | `spikes/14-journeys`, `web/lab/journey*` | A2 여정 따라 읽기 | 2026-12-24 |
-| Claude Worker | `spikes/15-scripture-3d`, `web/lab/model3d*`, `web/vendor/three-*` | B1 본문 치수로 세운 3D | 2026-12-24 |
+| Claude Worker | `spikes/15-scripture-3d`, `web/lab/model3d*`, `web/data/lab/model3d` | B1 본문 치수로 세운 3D | 2026-12-24 |
 | Claude Worker | `spikes/16-people`, `web/lab/people*` | C1 인물 각주 | 2026-12-24 |
-| Claude Worker | `spikes/17-gs-survey` | B3 가우시안 스플래팅 현장 보기 조사(문서만) | 2026-12-24 |
+| Claude Worker | `spikes/18-units`, `web/lab/units*` | C2 단위·화폐 각주 | 2026-12-24 |
+| Claude Worker | `spikes/19-reading-tools`, `web/lab/mine*` | C3 개인 읽기 도구 | 2026-12-24 |
+| Claude Worker | `spikes/20-place-audit` | D2 지명 매핑 전수 점검(후보 목록만, 데이터는 고치지 않음) | 2026-12-24 |
 
 2026-12-24: Snow의 지시로 이번 확장 작업은 구현까지 Claude가 맡는다(Codex 한도 소진).
 트랙마다 `antilego/<트랙>` 브랜치와 별도 작업 폴더를 쓰고, `main` 병합·푸시·배포는 LEAD가 한다. 노션에는 쓰지 않는다.
 실험 기능은 `?lab=이름` 표시 뒤에 둔다. 규약은 `web/lab/README.md`.
+끝난 트랙: B3 스플래팅 조사(`spikes/17-gs-survey`), D1 코어·CLI·MCP(`spikes/21-core-cli-mcp`). 판정 대기 항목은 각 RESULT.md에 있다.
 
 ## 디렉토리
 
