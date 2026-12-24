@@ -5,9 +5,44 @@ export const TERRAIN_BOUNDS = [8, 24, 50, 43];
 export const MAX_PITCH = 55;
 export const DEM_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
 // 지형을 어떻게 보일지(선택 사항). 기본값은 패널 지도 그대로이며, 무대(?lab=stage)만 바꿔 쓴다.
-export const DEFAULT_LOOK = Object.freeze({ exaggeration: 1 });
+export const DEFAULT_LOOK = Object.freeze({ exaggeration: 1, relief: 'calm', tint: false, sky: false });
 export const lookOf = look => ({ ...DEFAULT_LOOK,
-  exaggeration: [1, 2, 3].includes(Number(look?.exaggeration)) ? Number(look.exaggeration) : 1 });
+  exaggeration: [1, 2, 3].includes(Number(look?.exaggeration)) ? Number(look.exaggeration) : 1,
+  relief: look?.relief === 'bold' ? 'bold' : 'calm', tint: look?.tint === true, sky: look?.sky === true });
+// 하늘과 지평선. 많이 기울였을 때(60° 이상) 먼 땅이 안개로 옅어지며 지평선이 생긴다.
+const SKY = {
+  light: { 'sky-color': '#c9dbe4', 'horizon-color': '#f1ece0', 'fog-color': '#f3eee3' },
+  dark: { 'sky-color': '#0f171c', 'horizon-color': '#2b2a25', 'fog-color': '#252320' },
+};
+const skyOf = (colors, look) => (look.sky ? { ...SKY[colors.dark ? 'dark' : 'light'],
+  'fog-ground-blend': .55, 'horizon-fog-blend': .7, 'sky-horizon-blend': .8, 'atmosphere-blend': 0 } : undefined);
+// 음영 'bold': 기울인 큰 화면에서 능선과 골짜기가 읽히도록 그림자를 짙게, 세기를 두 배로 한 값. 'calm'은 패널 값이다.
+const BOLD_SHADE = { light: { shadow: '#4e5440', highlight: '#ffffff' }, dark: { shadow: '#06090a', highlight: '#a8a48c' } };
+const reliefPaint = (colors, look) => {
+  const bold = look.relief === 'bold' ? BOLD_SHADE[colors.dark ? 'dark' : 'light'] : null;
+  return {
+    'hillshade-shadow-color': bold ? bold.shadow : colors.shadow, 'hillshade-highlight-color': bold ? bold.highlight : colors.highlight,
+    'hillshade-accent-color': colors.accent, 'hillshade-exaggeration': bold ? .8 : .4,
+    'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map',
+  };
+};
+// 고도에 따른 옅은 색(높이 m, 색). 해수면(0m)은 투명해서 바다가 그대로 비치고, 해수면 아래의 땅은 회녹색으로 드러난다.
+export const TINT_STOPS = {
+  light: [[-430, '#86967c'], [-200, '#a3ae93'], [-40, '#bfc7a9'], [0, 'rgba(191,199,169,0)'], [.5, 'rgba(219,226,200,0)'],
+    [40, '#dbe2c8'], [200, '#e6e8cf'], [400, '#efe8cb'], [600, '#efdfba'], [800, '#e8d1a8'], [1000, '#e0c49b'],
+    [1500, '#d2b28c'], [2200, '#c4a487'], [3000, '#d6cbc0'], [4000, '#efebe5']],
+  dark: [[-430, '#46553f'], [-200, '#3b4837'], [-40, '#323c30'], [0, 'rgba(50,60,48,0)'], [.5, 'rgba(44,49,40,0)'],
+    [40, '#2c3128'], [200, '#33352a'], [400, '#3b382b'], [600, '#443d2d'], [800, '#4d4431'], [1000, '#564b35'],
+    [1500, '#63553d'], [2200, '#716248'], [3000, '#857a6b'], [4000, '#a09889']],
+};
+// 색 레이어는 전용 DEM 소스('tint')를 쓴다. 이미 타일을 받은 소스에 레이어를 더하면 MapLibre가 그 소스를 다시 읽는데,
+// raster-dem 타일은 그때 'reloading' 상태에 머물러 지도가 끝내 '다 그림(idle)'이 되지 않는다.
+const demSource = () => ({ type: 'raster-dem', tiles: [DEM_URL], encoding: 'terrarium',
+  tileSize: 512, maxzoom: 12, bounds: TERRAIN_BOUNDS });
+const tintLayer = colors => ({ id: 'tint', type: 'color-relief', source: 'tint', paint: {
+  'color-relief-color': ['interpolate', ['linear'], ['elevation'], ...TINT_STOPS[colors.dark ? 'dark' : 'light'].flat()],
+  'color-relief-opacity': .75,
+} });
 const VENDOR = './vendor/maplibre-gl-5.20.0/';
 const empty = () => ({ type: 'FeatureCollection', features: [] });
 const fc = features => ({ type: 'FeatureCollection', features });
@@ -66,26 +101,24 @@ export function placeLabels(items, width, height) {
 }
 
 export function terrainStyle(layers, colors, regions = [], look = DEFAULT_LOOK) {
-  const dem = { type: 'raster-dem', tiles: [DEM_URL], encoding: 'terrarium',
-    tileSize: 512, maxzoom: 12, bounds: TERRAIN_BOUNDS };
+  look = lookOf(look);
+  const dem = demSource();
   const geo = data => ({ type: 'geojson', data: data || empty(), tolerance: .2 });
   return {
     version: 8,
     transition: { duration: 0, delay: 0 },
     sources: {
-      elevation: { ...dem }, relief: { ...dem },
+      elevation: { ...dem }, relief: { ...dem }, ...(look.tint ? { tint: { ...dem } } : {}),
       land: geo(layers.land), lakes: geo(layers.lakes), rivers: geo(layers.rivers),
       regions: geo(regionData(regions)),
     },
-    terrain: { source: 'elevation', exaggeration: lookOf(look).exaggeration },
+    terrain: { source: 'elevation', exaggeration: look.exaggeration },
+    ...(look.sky ? { sky: skyOf(colors, look) } : {}),
     layers: [
       { id: 'sea', type: 'background', paint: { 'background-color': colors.sea } },
       { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': colors.land } },
-      { id: 'relief', type: 'hillshade', source: 'relief', paint: {
-        'hillshade-shadow-color': colors.shadow, 'hillshade-highlight-color': colors.highlight,
-        'hillshade-accent-color': colors.accent, 'hillshade-exaggeration': .4,
-        'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map',
-      } },
+      ...(look.tint ? [tintLayer(colors)] : []),
+      { id: 'relief', type: 'hillshade', source: 'relief', paint: reliefPaint(colors, look) },
       { id: 'regions', type: 'fill', source: 'regions', paint: {
         'fill-color': ['match', ['get', 'tone'], 1, colors.regionFill[1], 2, colors.regionFill[2], colors.regionFill[0]],
       } },
@@ -111,7 +144,8 @@ function regionData(regions) {
 function palette() {
   const css = getComputedStyle(document.documentElement);
   const get = k => css.getPropertyValue('--' + k).trim();
-  return { sea: get('sea'), land: get('land'), coast: get('coast'), river: get('river'),
+  return { dark: document.documentElement.dataset.theme === 'dark',
+    sea: get('sea'), land: get('land'), coast: get('coast'), river: get('river'),
     shadow: get('terrain-shadow'), highlight: get('terrain-highlight'), accent: get('terrain-accent'),
     regionFill: ['a', 'b', 'c'].map(k => get('region-' + k)),
     regionLine: ['a', 'b', 'c'].map(k => get('region-' + k + '-line')) };
@@ -372,22 +406,34 @@ class TerrainMap {
     // 3D에 드레이프한 색상 텍스처가 이전 팔레트를 캐시하지 않게 무효화한다.
     // 카메라·GeoJSON·이미 받아 둔 DEM 소스는 그대로 유지한다.
     this.map.setTerrain(null);
-    for (const layer of terrainStyle(this.options.layers, palette()).layers) {
+    for (const layer of terrainStyle(this.options.layers, palette(), [], this.look).layers) {
       for (const [key, value] of Object.entries(layer.paint || {})) this.map.setPaintProperty(layer.id, key, value);
     }
+    if (this.look.sky) this.map.setSky(skyOf(palette(), this.look));
     this.map.setTerrain({ source: 'elevation', exaggeration: this.look.exaggeration });
   }
 
-  // 보기를 바꾼다(높이 과장 1·2·3배). 패널 지도는 부르지 않으며, 무대가 닫힐 때 DEFAULT_LOOK으로 되돌린다.
+  // 보기를 바꾼다(높이 과장, 음영 세기, 고도 색). 패널 지도는 부르지 않으며, 무대가 닫힐 때 DEFAULT_LOOK으로 되돌린다.
   setLook(patch = {}) {
     if (!this.loaded || this.disposed) return this.look;
-    const look = lookOf({ ...this.look, ...patch });
-    const changed = look.exaggeration !== this.look.exaggeration;
+    const prev = this.look, look = lookOf({ ...prev, ...patch }), colors = palette();
+    if (Object.keys(look).every(k => look[k] === prev[k])) return prev;
     this.look = look;
-    // null을 거치지 않고 바꾸면 받아 둔 DEM을 다시 요청하지 않는다.
-    if (changed) this.map.setTerrain({ source: 'elevation', exaggeration: look.exaggeration });
+    if (look.tint && !this.map.getLayer('tint')) {
+      this.map.addSource('tint', demSource());
+      this.map.addLayer(tintLayer(colors), 'relief');
+    }
+    if (!look.tint && this.map.getLayer('tint')) { this.map.removeLayer('tint'); this.map.removeSource('tint'); }
+    if (look.sky !== prev.sky) this.map.setSky(skyOf(colors, look));
+    if (look.relief !== prev.relief) {
+      for (const [key, value] of Object.entries(reliefPaint(colors, look))) this.map.setPaintProperty('relief', key, value);
+    }
+    // 지형을 다시 걸어 드레이프한 색상 텍스처를 새로 그린다. null을 거치지 않으므로 받아 둔 DEM을 다시 요청하지 않는다.
+    this.map.setTerrain({ source: 'elevation', exaggeration: look.exaggeration });
     return look;
   }
+  // 지금 테마의 고도 색 눈금(범례용).
+  tintStops() { return TINT_STOPS[palette().dark ? 'dark' : 'light']; }
 
   resize() { if (!this.disposed) { this.map.resize(); this.layoutLabels(); } }
   stop() { if (!this.disposed) this.map.stop(); }

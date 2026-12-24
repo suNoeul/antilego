@@ -43,11 +43,31 @@ try {
   check(demRequests() === requests, `배율을 바꿔도 지형 타일을 다시 받지 않음 (${requests}건 유지)`);
   check(await js('return !document.getElementById("stage-note").textContent.includes("과장") || __antilego.terrain.look.exaggeration > 1'), '과장 표기가 배율과 일치');
 
+  // 고도 색(실제 타일): 켜고 꺼도 지형이 유지되고 지도가 다 그려진다.
+  const tint = () => js(`const m = __antilego.terrain.map, ids = m.getStyle().layers.map(l => l.id);
+    return { on: ids.indexOf('tint') === ids.indexOf('relief') - 1 && ids.includes('tint'), loaded: m.loaded(), active: __antilego.terrainActive() }`);
+  let state = await tint();
+  check(state.on && state.loaded && state.active, '무대의 고도 색 레이어가 음영 아래에 놓이고 다 그려짐');
+  await clickSel(c, '#stage-tint'); await settle();
+  state = await tint();
+  check(!state.on && state.loaded && state.active, '고도 색을 꺼도 지형 유지');
+  await clickSel(c, '#stage-tint'); await settle();
+  state = await tint();
+  check(state.on && state.loaded && state.active, '고도 색을 다시 켜도 지형 유지');
+  console.log(`INFO | 고도 색까지 켠 뒤 지형 타일 요청 누계 ${demRequests()}건`);
+  // 더 큰 기울기(실제 타일): 78°까지 눕혀도 지형이 유지되고 다 그려진다.
+  await js('__antilego.terrain.map.jumpTo({ pitch: 90 })'); await settle();
+  check(await js('const m = __antilego.terrain.map; return Math.abs(m.getPitch() - 78) < .01 && m.loaded() && __antilego.terrainActive() && !!m.getSky()'), '무대에서는 78°까지 기울고(그 이상은 막음) 지형 유지');
+  console.log(`INFO | 78° 기울인 뒤 지형 타일 요청 누계 ${demRequests()}건`);
+
   await js('__antilegoStage.close()'); await settle();
   const after = await view();
   check(before.every((v, i) => Math.abs(v - after[i]) < 1e-6), '닫으면 지도 시점 복귀');
   check(await js('return __antilego.terrain.look.exaggeration === 1 && __antilego.terrain.map.getTerrain().exaggeration === 1') && Math.abs(await height() - flat) < 1,
     '닫으면 패널 지도는 다시 높이 1배');
+  check(await js('const m = __antilego.terrain.map; return !m.getLayer("tint") && !m.getSource("tint") && m.getPaintProperty("relief", "hillshade-exaggeration") === .4'),
+    '닫으면 패널 지도의 음영과 색이 예전 그대로');
+  check(await js('const m = __antilego.terrain.map; return m.getMaxPitch() === 55 && !m.getSky()'), '닫으면 최대 기울기 55°, 하늘 없음');
   const errors = c.events.filter(e => e.method === 'Runtime.exceptionThrown' || e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error');
   check(errors.length === 0, `JS 예외·console.error ${errors.length}건`);
   if (errors.length) console.log(JSON.stringify(errors).slice(0, 2000));
