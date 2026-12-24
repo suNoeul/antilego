@@ -103,11 +103,12 @@ export async function init(app, lab) {
 
   const tiltOf = map => (map.getZoom() < WIDE_ZOOM ? WIDE_TILT : TILT);
   // 장면 범위를 큰 화면에 다시 맞춘 뒤 기울인다. 움직임 줄이기 설정이면 바로 옮긴다.
-  function frame(animate = true) {
+  // refit=false: 다른 실험 기능이 카메라를 쥐고 있을 때(terrain.holdView). 보던 곳과 방향은 두고 기울이기만 한다.
+  function frame(animate = true, refit = true) {
     const t = live();
     if (!t) return;
-    t.fit(false);
-    t.map.easeTo({ pitch: tiltOf(t.map), bearing: 0, duration: animate && !reducedMotion() ? 500 : 0 });
+    if (refit) t.fit(false);
+    t.map.easeTo({ pitch: tiltOf(t.map), ...(refit ? { bearing: 0 } : {}), duration: animate && !reducedMotion() ? 500 : 0 });
   }
 
   // 선택을 바꾸되 방문 기록에 칸을 만들지 않는다. 닫을 때 되돌리기 위해서다.
@@ -138,7 +139,7 @@ export async function init(app, lab) {
     terrain.setLook?.(choice);
     map.setMaxPitch(MAX_TILT);
     map.on('moveend', sync);
-    frame();
+    frame(true, !terrain.viewHeld);
     sync();
     return true;
   }
@@ -157,7 +158,7 @@ export async function init(app, lab) {
       if (t) { t.resize(); t.map.stop(); t.map.jumpTo(s.camera); }
       panel.scrollTop = s.panelY;
       window.scrollTo(s.x, s.y);
-    } else if (t) { t.resize(); t.fit(false); }
+    } else if (t) { t.resize(); if (!t.viewHeld) t.fit(false); }
     if (t) t.map.setMaxPitch(s.maxPitch);   // 시점을 되돌린 뒤에 낮춘다. 먼저 낮추면 MapLibre가 기울기를 고쳐 잡는다.
     const back = [s.focus, opener, $('map-mode'), $('btn-map')]
       .find(el => el?.isConnected && el.getClientRects?.().length && !el.closest('[inert]'));

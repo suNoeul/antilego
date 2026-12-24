@@ -1,6 +1,6 @@
 // 지도 무대(?lab=stage) 브라우저 검사. 외부망 없이 돈다.
 // 무대 열기와 닫기, 읽던 자리 복귀, 키보드, 모바일 폭, 지형을 못 쓸 때 조용히 숨는지를 본다.
-import { connect, evalJs, sleep, clickSel, metrics, key, ORIGIN, colorsAt, nearColor, settle as settleMap } from './stage-driver.mjs';
+import { connect, evalJs, sleep, clickSel, metrics, key, ORIGIN, colorsAt, nearColor, preset, settle as settleMap } from './stage-driver.mjs';
 const c = await connect(), failures = []; let count = 0;
 const js = code => evalJs(c, code);
 const check = (value, label) => { count++; console.log(`${value ? 'PASS' : 'FAIL'} | ${label}`); if (!value) failures.push(label); };
@@ -170,9 +170,8 @@ try {
 
     // 7) 광역 장면(사도행전 27장): 자료 범위 밖을 중립색으로 가리고 무엇인지 밝힌다.
     const wide = async theme => {
+      await preset(c, theme);
       await goto('/?lab=stage#Acts.27', 27);
-      // 처음 테마는 운영체제 설정을 따르므로 지형을 만들기 전에 정해 둔다.
-      await js(`if (document.documentElement.dataset.theme !== '${theme}') document.getElementById('btn-theme').click()`);
       await js('__antilego.setPanel(true)'); await until('__antilego.terrainActive()'); await settle();
     };
     await wide('light');
@@ -184,8 +183,30 @@ try {
     let [beyond, caspian, inside] = await colorsAt(c, [[24, 46.5], [49.3, 42], [32, 39]]);
     check(nearColor(beyond, [228, 224, 215]) && !nearColor(inside, beyond), `범위 밖은 중립색, 범위 안은 그대로 (${beyond} / ${inside})`);
     check(nearColor(caspian, [207, 227, 230]), `카스피해는 바다색 (${caspian})`);
+    // 다른 실험 기능의 덧그림: 무대의 가리기에 묻히지 않고, 오류가 나도 지형을 내리지 않는다.
+    const patch = `{ type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[24, 33], [28, 33], [28, 34.6], [24, 34.6], [24, 33]]] } } }`;
+    check(await js(`return __antilego.terrain.addOverlay('probe', { sources: { 'probe-a': ${patch} }, layers: [{ id: 'probe-l', type: 'fill', source: 'probe-a', paint: { 'fill-color': '#b03060' } }] })`), '무대에서 덧그림을 더함');
+    await settle();
+    const [drawn] = await colorsAt(c, [[27, 33.6]]);
+    check((await order()).endsWith('outside,outside-edge,probe-l') && nearColor(drawn, [176, 48, 96]), `덧그림이 무대에 보임 (${drawn})`);
+    check(await js(`return !__antilego.terrain.addOverlay('broken', { layers: [{ id: 'broken-l', type: 'line', source: 'nowhere' }] }) && __antilego.terrainActive()`), '틀린 덧그림은 거절하고 지형은 유지');
+    await js(`__antilego.terrain.addOverlay('late', { sources: { 'late-a': { type: 'geojson', data: './data/none.json' } }, layers: [{ id: 'late-l', type: 'line', source: 'late-a' }], onError: () => { window.__lateDropped = true; } })`);
+    check(await until('window.__lateDropped') && await js('return __antilego.terrainActive() && document.getElementById("stage").open && !__antilego.terrain.map.getSource("late-a") && !!__antilego.terrain.map.getLayer("probe-l")'),
+      '자료를 못 받은 덧그림만 사라지고 지형과 무대, 다른 덧그림은 그대로');
     await clickSel(c, '#stage-tint');
     check(await js('return document.getElementById("stage-legend-tint").hidden && !document.getElementById("stage-legend-out").hidden && !document.getElementById("stage-legend").hidden'), '고도 색을 꺼도 범위 밖 안내는 남음');
+    await js('__antilegoStage.close()');
+    check((await order()).endsWith('rivers,probe-l') && await js('return __antilego.terrain.removeOverlay("probe") && !__antilego.terrain.map.getSource("probe-a")'), '무대를 닫아도 덧그림은 남고, 지우면 없어짐');
+    // 시점 유지: 켜 두면 장이 바뀌어도, 무대를 열어도 보던 곳을 옮기지 않는다.
+    const spot = () => js('const m = __antilego.terrain.map, p = m.getCenter(); return [p.lng, p.lat, m.getZoom()].map(v => +v.toFixed(4)).join()');
+    await js('__antilego.terrain.holdView(true, "probe"); __antilego.terrain.map.jumpTo({ center: [25, 37], zoom: 6.2 }); location.hash = "#Acts.28"');
+    await until('__antilego.state.data?.chapter === 28 && __antilego.terrain.key === "Acts.28/"'); await settle();
+    check(await spot() === '25,37,6.2', '시점 유지를 켜면 장이 바뀌어도 카메라가 그대로');
+    await js('__antilegoStage.open()'); await settle();
+    check(await spot() === '25,37,6.2' && await js('return __antilego.terrain.map.getPitch() > 40'), '그동안 무대를 열면 보던 곳에서 기울이기만 함');
+    await js('__antilegoStage.close(); __antilego.terrain.holdView(false, "probe"); location.hash = "#Acts.27"');
+    await until('__antilego.state.data?.chapter === 27 && __antilego.terrain.key === "Acts.27/"');
+    check(await spot() !== '25,37,6.2' && await js('return document.querySelectorAll(".terrain-label:not(.is-region)[data-place]").length > 5'), '놓으면 다시 장의 범위로 맞추고, 지명 표지의 클래스 이름은 그대로');
     await wide('dark');
     await js('__antilegoStage.open()'); await settle();
     [beyond, caspian] = await colorsAt(c, [[24, 46.5], [49.3, 42]]);

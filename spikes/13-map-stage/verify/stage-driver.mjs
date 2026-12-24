@@ -52,6 +52,17 @@ export async function connect() {
   return cdp;
 }
 
+// 앱을 열기 전에 테마를 정하고 패널을 닫아 둔다. 처음 테마는 운영체제 설정을 따르고, 지형을 만드는 도중에 테마를 바꾸면
+// 지도가 앞의 색으로 남기 때문이다(기본 terrain.js의 동작, RESULT.md의 '알려진 한계').
+export async function preset(cdp, theme) {
+  await cdp.send('Page.navigate', { url: ORIGIN + '/data/attribution.json' });
+  for (let i = 0; i < 200; i++) {
+    if (await base.evalJs(cdp, `return location.pathname === '/data/attribution.json' && document.readyState === 'complete'`).catch(() => false)) break;
+    await base.sleep(50);
+  }
+  await base.evalJs(cdp, `localStorage.setItem('theme', '${theme}'); localStorage.setItem('panel', '0')`);
+}
+
 // 지도가 멈추고 타일까지 다 그려질 때까지 기다린다. CI 러너는 소프트웨어로 그려서 로컬보다 몇 배 느리다.
 // 그래서 정해진 시간만 기다리지 않고, 조건이 참이 될 때까지 되풀이해서 본다. 끝내 멈춘 타일이 있으면 false를 준다.
 export const settle = (cdp, limit = 30000) => base.evalJs(cdp, `const m = window.__antilego?.terrain?.map; if (!m) return false;
@@ -64,8 +75,12 @@ export const settle = (cdp, limit = 30000) => base.evalJs(cdp, `const m = window
   }`);
 
 // 지도의 좌표들이 화면에서 무슨 색으로 보이는지 읽는다([r, g, b]). 스크린샷을 페이지 안에서 다시 풀어 본다.
+// 지명 표지와 범례가 그 자리를 덮지 않게 찍는 동안만 숨긴다.
 export async function colorsAt(cdp, places) {
+  await base.evalJs(cdp, `const s = document.createElement('style'); s.id = 'probe-bare'; s.textContent = '.maplibregl-marker, .maplibregl-marker *, .stage-legend { visibility: hidden !important }';
+    document.head.append(s); await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));`);
   const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
+  await base.evalJs(cdp, `document.getElementById('probe-bare').remove()`);
   return base.evalJs(cdp, `const m = __antilego.terrain.map, r = m.getCanvas().getBoundingClientRect();
     const img = new Image(); img.src = 'data:image/png;base64,${data}'; await img.decode();
     const k = document.createElement('canvas'); k.width = img.width; k.height = img.height;

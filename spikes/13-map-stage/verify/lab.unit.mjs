@@ -1,7 +1,7 @@
 // 지도 무대: 브라우저 없이 도는 검사. terrain.js의 '보기' 선택 사항이 기본 동작을 바꾸지 않는지 본다.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { terrainStyle, DEFAULT_LOOK, lookOf, MAX_PITCH, TINT_STOPS, TERRAIN_BOUNDS, caspianSea } from '../../../web/terrain.js';
+import { terrainStyle, DEFAULT_LOOK, lookOf, MAX_PITCH, TINT_STOPS, TERRAIN_BOUNDS, caspianSea, TerrainMap } from '../../../web/terrain.js';
 let count = 0;
 const check = (v, message) => { assert.ok(v, message); count++; };
 const colors = { sea: '#cfe3e6', land: '#f6f1e7', coast: '#a08461', river: '#7fa7c9', shadow: '#777c60',
@@ -72,4 +72,51 @@ check(sea.every(([ring]) => ring.every(([x, y]) => x >= 46 && x <= 50 && y >= 36
 check([[49.5, 42], [49.9, 42.9], [49.6, 39]].every(within), '카스피해의 물은 안쪽');
 check([[49.85, 40.4], [48.3, 41.9], [44.8, 41.7], [35.23, 31.78], [30, 34], [50, 28], [38, 42.5]].every(p => !within(p)), '바쿠·데르벤트·예루살렘과 다른 바다는 바깥쪽');
 check(caspianSea(null).features.length === 0 && caspianSea({ features: [{ geometry: null }] }).features.length === 0, '육지 자료가 없으면 덮지 않음');
+// 다른 실험 기능을 위한 진입점(시점 유지, 덧그림). 가짜 지도 엔진으로 규칙만 본다. 실제 엔진은 lab.browser·lab.terrain이 본다.
+Object.assign(globalThis, { window: { devicePixelRatio: 1 }, document: { documentElement: { dataset: {} } },
+  getComputedStyle: () => ({ getPropertyValue: () => '#000000' }), matchMedia: () => ({ matches: false }) });
+class FakeMap {
+  constructor({ style }) { this.fits = 0; this.on = (type, fn) => { (this.fns[type] ||= []).push(fn); }; this.fns = {};
+    this.sources = new Map(Object.entries(style.sources)); this.layers = style.layers.map(l => l.id); }
+  fire(type, e = {}) { (this.fns[type] || []).forEach(fn => fn(e)); }
+  getCanvas() { return { setAttribute() {} }; }
+  fitBounds() { this.fits++; }
+  getSource(id) { const map = this; return this.sources.has(id) ? { setData(d) { if (d === 'bad') map.fire('error', { error: new Error('bad data') }); } } : undefined; }
+  getLayer(id) { return this.layers.includes(id) ? { id } : undefined; }
+  addSource(id, s) { if (s.bad) this.fire('error', { error: new Error('bad source') }); else this.sources.set(id, s); }
+  addLayer(l) { if (l.bad) this.fire('error', { error: new Error('bad layer') }); else this.layers.push(l.id); }
+  removeLayer(id) { this.layers = this.layers.filter(x => x !== id); }
+  removeSource(id) { this.sources.delete(id); }
+  remove() {}
+}
+let failed = 0;
+const scene = () => ({ focus: [], others: [], places: {}, regions: [], contextLabels: [] });
+const board = () => { const t = new TerrainMap({ Map: FakeMap }, { container: {}, layers, scene: scene(), key: 'Judg.13/', isOpen: () => false, onReady() {}, onChange() {}, onSelect() {}, onFail: () => { failed++; } });
+  t.loaded = true; clearTimeout(t.timer); return t; };
+const tick = () => new Promise(done => setTimeout(done, 0));
+const t = board(); t.map.getSource('regions').setData = () => {};
+const fitsOn = key => { const before = t.map.fits; t.update(scene(), key); return t.map.fits - before; };
+check(t.viewHeld === false && fitsOn('Judg.14/') === 1, '기본은 장이 바뀌면 범위를 다시 맞춤');
+check(t.holdView(true, 'a') && fitsOn('Judg.15/') === 0, '시점 유지를 켜면 장이 바뀌어도 카메라를 두고 감');
+t.holdView(true, 'b');
+check(t.holdView(false, 'a') === true && fitsOn('Judg.16/') === 0, '다른 기능이 쥐고 있으면 풀리지 않음');
+check(t.holdView(false, 'b') === false && fitsOn('Judg.17/') === 1, '모두 놓으면 다시 자동으로 맞춤');
+const seen = [], spec = (extra = {}) => ({ sources: { 'x-a': {} }, layers: [{ id: 'x-l', source: 'x-a' }], onError: e => seen.push(e.message), ...extra });
+const baseLayers = t.map.layers.join(), baseSources = [...t.map.sources.keys()].join();
+const clean = () => t.map.layers.join() === baseLayers && [...t.map.sources.keys()].join() === baseSources;
+check(t.addOverlay('x', spec()) && t.map.layers.at(-1) === 'x-l' && t.map.getSource('x-a'), '덧그림을 기본 레이어 위에 더함');
+check(t.addOverlay('x', spec()) && t.map.layers.filter(id => id === 'x-l').length === 1, '같은 이름으로 다시 부르면 갈아 끼움');
+check(t.updateOverlay('x', map => map.getSource('x-a').setData('good')) && !t.updateOverlay('x', map => map.getSource('x-a').setData('bad')) && clean() && seen.join() === 'bad data', '고치다 오류가 나면 그 덧그림만 버림');
+check(!t.updateOverlay('x', () => { throw new Error('부르면 안 됨'); }), '없는 덧그림은 고치지 않음');
+check(!t.addOverlay('x', spec({ layers: [{ id: 'x-l' }, { id: 'x-bad', bad: true }] })) && clean() && seen.at(-1) === 'bad layer', '더하다 오류가 나면 앞서 더한 것까지 되돌림');
+check(!t.addOverlay('x', { sources: { land: {} } }) && !t.addOverlay('x', { layers: [{ id: 'rivers' }] }) && clean(), '기본 지도의 id는 쓸 수 없고 기본 소스와 레이어는 그대로');
+t.addOverlay('x', spec()); t.map.fire('error', { sourceId: 'x-a', error: new Error('404') }); await tick();
+check(clean() && seen.at(-1) === '404' && !t.disposed && failed === 0, '나중에 자료를 못 받아도 그 덧그림만 버리고 지형은 유지');
+t.map.fire('error', { sourceId: 'x-a', error: new Error('늦은 오류') }); await tick();
+check(!t.disposed && failed === 0, '이미 지운 덧그림의 늦은 오류는 무시');
+t.addOverlay('x', spec()); t.map.fire('error', { layer: { id: 'x-l' }, error: new Error('bad paint') }); await tick();
+check(clean() && !t.disposed, '레이어 이름만 실려 온 오류도 알아봄');
+check(t.addOverlay('x', spec()) && t.removeOverlay('x') && clean() && !t.removeOverlay('x'), '덧그림을 지움');
+t.map.fire('error', { sourceId: 'relief', error: new Error('DEM') }); await tick();
+check(t.disposed && failed === 1 && !t.addOverlay('x', spec()), '기본 지도의 오류는 예전처럼 간단 지도로 돌아감');
 console.log(`Map stage unit: ${count} PASS`);
