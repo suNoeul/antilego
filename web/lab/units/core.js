@@ -86,7 +86,7 @@ export function josa(word, a, b) {
 }
 
 // 표시 하나의 풀이. mark: { t, unit, qty, note }, dict: dict.json
-// 돌려주는 값: { head: 본문의 말, value: 셈한 값, text: 풀이 문장, varies: 자료마다 값이 다른지, src: 근거 이름들 }
+// 돌려주는 값: { head: 본문의 말, name: 영어 본문일 때 단위의 우리말 이름, value: 셈한 값, text: 풀이 문장, varies: 자료마다 값이 다른지, src: 근거 이름들 }
 export function describe(mark, dict) {
   const u = dict.units[mark.unit];
   if (!u) return null;
@@ -96,12 +96,13 @@ export function describe(mark, dict) {
   else if (u.kind === 'wage') value = fmtWage(u, mark.qty);
   else if (u.kind === 'hour') value = hourToClock(mark.qty, u.night);
   else if (u.kind === 'span') value = mark.qty === 0.5 ? '약 30분' : `약 ${fmtNum(mark.qty)}시간`;
-  const said = u.says?.find(w => mark.t.includes(w));
+  const en = /[A-Za-z]/.test(mark.t), said = u.says?.find(w => mark.t.includes(w));
   if (u.orig?.some(w => mark.t.includes(w))) text.push(`원문은 ${fmtQty(mark.qty)} ${u.name}입니다.`);
   else if (said) text.push(`${josa(said, '은', '는')} ${josa(u.name, '을', '를')} 옮긴 말입니다.`);
   text.push(u.text);
+  if (!en && u.ko) text.push(u.ko);                          // 우리말로 옮긴 표현에만 맞는 말(우리 전통의 삼경과 다르다 …)
   // 한 단위의 크기는 셈한 값과 다를 때만 적는다
   if (many && !u.bare && range) text.push(`${u.one || `한 ${josa(u.name, '은', '는')}`} ${base ? fmtRange(u.lo, u.hi, base, u.digits) : fmtWage(u, 1)}입니다.`);
   if (mark.note && dict.notes[mark.note]) text.push(dict.notes[mark.note]);
-  return { head: mark.t, value, text: text.join(' '), varies: !!base && u.hi / u.lo >= 1.015, src: (u.src || []).map(k => dict.sources[k]).filter(Boolean) };
+  return { head: mark.t, name: en && (base || u.kind === 'wage') ? u.name : '', value, text: text.join(' '), varies: !!base && u.hi / u.lo >= 1.015, src: (u.src || []).map(k => dict.sources[k]).filter(Boolean) };
 }

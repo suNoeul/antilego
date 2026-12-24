@@ -10,6 +10,7 @@ import { NOT_MARKED, QTY_REVIEWED } from '../dict/excluded.mjs';
 import { readFileSync } from 'node:fs';
 import { dictJson } from '../build/build.mjs';
 import { metricValues } from '../audit/metric.mjs';
+import { readQuantityEn } from '../build/numbers-en.mjs';
 import { UNITS, NOTES } from '../dict/units.mjs';
 import { fmtRange, rangeOf, fmtQty, fmtNum, fmtWage, hourToClock, josa, describe } from '../../../web/lab/units/core.js';
 
@@ -104,25 +105,29 @@ for (const [n, night, text] of [[3, false, '오전 9시쯤'], [6, false, '낮 12
 const json = f => JSON.parse(readFileSync(new URL(`../../../web/data/lab/units/${f}`, import.meta.url), 'utf8'));
 const dict = json('dict.json');
 equal(dict, JSON.parse(JSON.stringify(dictJson())), 'dict.json이 dict/units.mjs와 같다');
-const marks = json('krv.json'), used = new Map(), notesUsed = new Set();
-let total = 0;
-for (const [key, rows] of Object.entries(marks)) {
-  let last = [0, 0];
-  for (const [v, s, t, unit, qty, note] of rows) {
-    const ref = `${key}.${v}`, verse = krv.get(ref);
-    assert.equal(verse?.text.slice(s, s + t.length), t, `${ref} 표시 글자`);
-    assert.ok(!verse.mentions.some(m => s < m.e && m.s < s + t.length), `${ref} 지명과 겹침`);
-    assert.ok(v > last[0] || (v === last[0] && s >= last[1]), `${ref} 표시 순서와 겹침`);
-    assert.ok(dict.units[unit], `${ref} 단위 ${unit}`);
-    assert.ok(qty == null || (Array.isArray(qty) ? qty[0] > 0 && qty[1] > qty[0] : qty > 0), `${ref} 수량`);
-    const d = describe({ t, unit, qty, note }, dict);
-    assert.ok(d.text && d.src.length && !/undefined|NaN|null/.test(JSON.stringify(d)), `${ref} 풀이 문장`);
-    if (dict.units[unit].kind !== 'word') assert.ok(d.value, `${ref} 셈한 값`);
-    if (note) { assert.ok(dict.notes[note], `${ref} 덧붙이는 말`); notesUsed.add(note); }
-    used.set(unit, (used.get(unit) || 0) + 1); last = [v, s + t.length]; total++;
+const marks = json('krv.json'), used = new Map(), notesUsed = new Set(), totals = {};
+equal(dict.versions, ['krv', 'kjv', 'bsb'], '표시 데이터가 있는 역본');
+for (const ver of dict.versions) {
+  const text = ver === 'krv' ? krv : loadVersion(ver); totals[ver] = 0;
+  for (const [key, rows] of Object.entries(json(`${ver}.json`))) {
+    let last = [0, 0];
+    for (const [v, s, t, unit, qty, note] of rows) {
+      const ref = `${ver} ${key}.${v}`, verse = text.get(`${key}.${v}`);
+      assert.equal(verse?.text.slice(s, s + t.length), t, `${ref} 표시 글자`);
+      assert.ok(!verse.mentions.some(m => s < m.e && m.s < s + t.length), `${ref} 지명과 겹침`);
+      assert.ok(v > last[0] || (v === last[0] && s >= last[1]), `${ref} 표시 순서와 겹침`);
+      assert.ok(dict.units[unit], `${ref} 단위 ${unit}`);
+      assert.ok(qty == null || (Array.isArray(qty) ? qty[0] > 0 && qty[1] > qty[0] : qty > 0), `${ref} 수량`);
+      const d = describe({ t, unit, qty, note }, dict);
+      assert.ok(d.text && d.src.length && !/undefined|NaN|null/.test(JSON.stringify(d)), `${ref} 풀이 문장`);
+      if (dict.units[unit].kind !== 'word') assert.ok(d.value, `${ref} 셈한 값`);
+      if (ver !== 'krv') assert.ok(!/우리 전통|우리의|옮긴 말/.test(d.text), `${ref} 우리말 표현에만 맞는 설명이 섞임`);
+      if (note) { assert.ok(dict.notes[note], `${ref} 덧붙이는 말`); notesUsed.add(note); }
+      used.set(unit, (used.get(unit) || 0) + 1); last = [v, s + t.length]; totals[ver]++;
+    }
   }
 }
-checks += total;
+checks += totals.krv + totals.kjv + totals.bsb;
 equal(Object.keys(dict.units).filter(u => !used.has(u)), [], '쓰이지 않는 단위가 없다');
 equal(Object.keys(NOTES).filter(n => !notesUsed.has(n)), [], '쓰이지 않는 덧붙이는 말이 없다');
 // 이름과 글자가 같은 곳, 모호해서 뺀 곳에는 표시가 없다
@@ -147,6 +152,28 @@ for (const [ref, n, head, value, part] of [
   const d = describe({ t, unit, qty, note }, dict);
   equal([d?.head, d?.value, d?.text.includes(part)], [head, value, true], `${ref} ${head} 풀이: ${d?.value} / ${d?.text}`);
 }
+// 영어 본문: 수 읽기와 풀이 문장. 이름과 글자가 같은 곳에는 표시가 없다
+for (const [text, word, t, qty] of [
+  ['two cubits and a half was the length', 'cubits', 'two cubits and a half', 2.5], ['two and a half cubits long', 'cubits', 'two and a half cubits', 2.5], ['a cubit and an half the breadth', 'cubit', 'a cubit and an half', 1.5],
+  ['the fourth part of an hin of oil', 'hin', 'the fourth part of an hin', 0.25], ['a quarter hin of oil', 'hin', 'a quarter hin', 0.25], ['half a shekel after', 'shekel', 'half a shekel', 0.5], ['three-tenths of an ephah of', 'ephah', 'three-tenths of an ephah', 0.3],
+  ['two or three firkins apiece', 'firkins', 'two or three firkins', [2, 3]], ['about five and twenty or thirty furlongs', 'furlongs', 'five and twenty or thirty furlongs', [25, 30]],
+  ['an hundred and forty and four cubits', 'cubits', 'an hundred and forty and four cubits', 144], ['1,775 shekels', 'shekels', '1,775 shekels', 1775], ['six great cubits', 'cubits', 'six great cubits', 6],
+  ['the shekel of', 'shekel', 'shekel', null], ['three men with shekels', 'shekels', 'shekels', null], ['ten men, and cubits', 'cubits', 'cubits', null], ['a talent of gold', 'talent', 'a talent', 1],
+]) { const at = text.indexOf(word), q = readQuantityEn(text, at, at + word.length); equal([text.slice(q.s, q.e), q.qty], [t, qty], `영어 수 읽기: ${text}`); }
+for (const [ver, ref, n, head, name, value, part] of [
+  ['kjv', 'Gen.6.15', 0, 'three hundred cubits', '규빗', '약 130~160m', '한 규빗은'], ['bsb', 'Exod.25.10', 0, 'two and a half cubits', '규빗', '약 1.1~1.3m', '팔꿈치에서'],
+  ['kjv', 'Matt.18.28', 0, 'an hundred pence', '데나리온', '품꾼의 100일 품삯', '마 20:2'], ['bsb', 'Matt.18.24', 0, 'ten thousand talents', '달란트', '품꾼의 20만 년 품삯쯤', '육천 데나리온'],
+  ['kjv', 'Num.28.12', 0, 'three tenth deals', '에바', '약 6.6~12L', '에바의 10분의 1'], ['kjv', 'Acts.27.28', 0, 'twenty fathoms', '오르귀아', '약 37m', '두 팔을 벌린'], ['kjv', 'John.11.18', 0, 'fifteen furlongs', '스다디온', '약 2.8km', '그리스의 거리'],
+  ['bsb', 'Rev.21.16', 0, '12,000 stadia', '스다디온', '약 2,200km', '그리스의 거리'], ['kjv', 'Matt.14.25', 0, 'fourth watch', '', '새벽 3시쯤부터 6시쯤까지', '마지막 차례'], ['bsb', 'Matt.20.3', 0, 'third hour', '', '오전 9시쯤', '열둘로'],
+]) {
+  const [b, c, v] = ref.split('.'), [, , t, unit, qty, note] = (json(`${ver}.json`)[`${b}.${c}`] || []).filter(r => r[0] === Number(v))[n] || [];
+  const d = describe({ t, unit, qty, note }, dict);
+  equal([d?.head, d?.name, d?.value, d?.text.includes(part)], [head, name, value, true], `${ver} ${ref}: ${d?.head} / ${d?.value} / ${d?.text}`);
+}
+for (const ver of ['kjv', 'bsb']) for (const ref of ['Gen.25.4', '1Chr.1.33', '1Chr.2.46', 'Isa.60.6', '1Kgs.14.15', 'Judg.3.16', 'Judg.17.2', 'Ezek.42.16', 'Ezek.48.8', 'Exod.15.25', 'Job.37.1', 'Prov.16.11']) {
+  const [b, c, v] = ref.split('.');
+  equal((json(`${ver}.json`)[`${b}.${c}`] || []).filter(r => r[0] === Number(v)), [], `${ver} ${ref} 표시 없음`);
+}
 equal(metricValues('(137.2 meters long, 22.9 meters wide), 4.4 million liters, 78.8 to 118.1 liters').map(x => x.x), [137.2, 22.9, 4.4e6, 78.8, 118.1], 'BSB 각주의 미터법 값 읽기');
 
-console.log(`Units unit: ${checks} checks PASS (표시 ${total}개)`);
+console.log(`Units unit: ${checks} checks PASS (표시 개역한글 ${totals.krv} · KJV ${totals.kjv} · BSB ${totals.bsb})`);
