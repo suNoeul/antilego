@@ -70,7 +70,8 @@ try {
     `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
   let launchError; chrome.on('error', e => { launchError = e; });
   let ready = false;
-  for (let i = 0; i < 100; i++) {
+  // CI 러너에서는 Chrome이 뜨는 데 10초를 넘길 때가 있다(2026-12-24 실패). 30초까지 기다린다.
+  for (let i = 0; i < 300; i++) {
     if (launchError) throw launchError;
     if (chrome.exitCode != null) throw new Error('전용 Chrome 실행 실패');
     if (await fetch(`http://127.0.0.1:${port}/json/version`).then(r => r.ok).catch(() => false)) { ready = true; break; }
