@@ -18,6 +18,7 @@
 - **구간 5 (커밋됨)**: 비교 스크린샷 21장(`shots/`, JPEG)과 성능 기록(`shots/perf.json`), 만드는 스크립트 `verify/shots.mjs`, RESULT.md의 중간 판정·추천 기본값·판정 항목.
 - **구간 6 (커밋됨, 다른 Worker가 이어받음)**: 범위 밖 가리기(`mask: true`, 레이어 `outside`·`outside-edge`), 카스피해 덮기(`caspianSea()`, 레이어 `caspian`), 광역 장면 45°, 범례의 "자료 범위 밖" 줄,
   느린 CI 러너에서 실패하던 대기 방식 고침(`stage-driver.mjs`의 `settle()`), `shots.mjs [이름 일부]`.
+- **구간 7 (커밋됨)**: `terrain.js`의 `holdView`·`viewHeld`, `addOverlay`·`updateOverlay`·`removeOverlay`(A2의 요청). 쓰는 법은 RESULT.md의 "다른 실험 기능을 위한 진입점".
 - **Mapterhorn 조사 (끝남)**: RESULT.md의 "조사" 절에 모두 적었다. 다시 조사할 필요 없다.
 - **기준선**: 손대기 전 기본 검사는 3,258건 통과(exit 0). `--terrain`은 comparison 44/44, browser 33/33, context-browser 53/54로 **원래부터 1건 실패**한다
   ("mobile: Ps.23 시대 불특정이면 생략"). 남의 파일이라 고치지 않는다. 최종 보고에 적는다.
@@ -34,12 +35,6 @@
 6. 무대의 버튼 키우기는 `(pointer: coarse), (max-width: 899px)`에 건다. 헤드리스 검사에서 `pointer: coarse`만으로는 좁은 폭을 보장하지 못한다.
 
 ## 남은 일 (이 순서로, 구간마다 전체 검사 뒤 커밋)
-
-### 구간 7 — 다른 실험 기능을 위한 진입점 (LEAD가 A2의 요청을 전함)
-- 시점 유지: 장이 바뀌면 `fit(false)`가 카메라를 되돌린다. 실험 기능이 자동 맞춤을 잠시 끄고 켜는 선택 사항(예: `terrain.holdView(true|false)`). 기본 동작은 그대로.
-- 덧그리기 진입점: `map.on('error')`가 지형 전체를 내린다. 실험 기능이 자기 소스와 레이어를 안전하게 더하고 빼는 진입점. 오류가 나면 그 덧그림만 버린다. 무대에서도 유지되어야 한다.
-- 클래스 이름 `.terrain-label:not(.is-region)`을 바꾸지 않는다(A2가 CSS로 숨긴다).
-- 사용법은 RESULT.md에 "다른 실험 기능을 위한 진입점" 항목으로 적는다. `lab.unit.mjs`와 `lab.terrain.mjs`에 검사를 넣는다.
 
 ### 구간 8 — 광역 장면의 구 표시
 - `map.setProjection({ type: 'globe' })`. 광역 장면(사도행전 27장처럼 경도 폭이 큰 장)에서만 "구 보기" 버튼을 보인다.

@@ -215,7 +215,7 @@ export async function createTerrain(options) {
   return new TerrainMap(lib, options);
 }
 
-class TerrainMap {
+export class TerrainMap {
   constructor(lib, options) {
     this.lib = lib;
     this.options = options;
@@ -226,6 +226,10 @@ class TerrainMap {
     this.scene = options.scene;
     this.key = options.key;
     this.look = DEFAULT_LOOK;
+    this.holders = new Set();      // 자동 맞춤을 꺼 둔 실험 기능의 이름
+    this.overlays = new Map();     // 덧그림 이름 → { sources, layers, onError }
+    this.overlayIds = new Map();   // 덧그림의 소스·레이어 id → 이름. 지운 뒤 늦게 오는 오류도 알아보게 남겨 둔다.
+    this.guard = null;             // 덧그림을 손대는 동안 난 오류를 모으는 자리
     this.map = new lib.Map({
       container: options.container, style: terrainStyle(options.layers, palette(), this.scene.regions),
       center: [35.2, 31.8], zoom: 7, minZoom: 4, maxZoom: 12.5, maxPitch: MAX_PITCH,
@@ -247,7 +251,7 @@ class TerrainMap {
       if (e.sourceId === 'elevation' && e.tile?.state === 'loaded') this.demSeen = true;
       this.checkReady();
     });
-    this.map.on('error', () => this.fail());
+    this.map.on('error', e => this.onMapError(e));
     this.map.on('webglcontextlost', () => this.fail());
     this.map.on('move', () => { this.layoutLabels(); options.onChange(this); });
     this.map.on('render', () => this.layoutLabels());
@@ -292,6 +296,7 @@ class TerrainMap {
     if (contextChanged) this.makeContextLabels();
     if (labels) this.makeLabels();
     else this.selectLabels();
+    if (this.viewHeld && !force) return;
     if (force || chapterChanged) this.fit(false);
     else if (changed && this.options.isOpen()) this.revealSelection();
   }
@@ -487,6 +492,81 @@ class TerrainMap {
   }
   // 지금 테마의 고도 색 눈금(범례용).
   tintStops() { return TINT_STOPS[palette().dark ? 'dark' : 'light']; }
+
+  // ── 다른 실험 기능을 위한 진입점. 쓰는 법은 spikes/13-map-stage/RESULT.md에 있다. ──
+  // 자동 맞춤(장이 바뀔 때의 범위 맞춤, 화면 밖 선택으로의 이동)을 잠시 끈다. 카메라를 직접 움직이는 기능이 쓴다.
+  // 이름마다 따로 세므로 여러 기능이 함께 쓸 수 있고, 모두 놓아야 풀린다. 놓는다고 카메라가 움직이지는 않는다.
+  holdView(on = true, owner = 'lab') {
+    if (on) this.holders.add(owner); else this.holders.delete(owner);
+    return this.viewHeld;
+  }
+  get viewHeld() { return this.holders.size > 0; }
+
+  // 덧그림: 실험 기능의 소스와 레이어를 기본 지도 위에 더한다. 성공하면 true.
+  // 스타일이 틀렸거나 나중에 자료를 못 받으면 지형은 그대로 두고 그 덧그림만 버린 뒤 onError(error)를 부른다.
+  // 같은 이름으로 다시 부르면 앞의 것을 갈아 끼운다. 무대(큰 지도)에서도 그대로 보인다.
+  addOverlay(name, { sources = {}, layers = [], onError = null } = {}) {
+    if (!this.loaded || this.disposed) return false;
+    this.removeOverlay(name);
+    const overlay = { sources: [], layers: [], onError };
+    this.overlays.set(name, overlay);
+    const add = (kind, id, value) => {
+      const get = kind === 'sources' ? 'getSource' : 'getLayer';
+      if (!id || this.map[get](id)) throw new Error(`쓸 수 없거나 이미 있는 id: ${id}`);
+      this.overlayIds.set(id, name);
+      if (kind === 'sources') this.map.addSource(id, value); else this.map.addLayer(value);
+      if (this.guard[0]) throw this.guard[0];
+      overlay[kind].push(id);
+    };
+    const error = this.guarded(() => {
+      for (const [id, source] of Object.entries(sources)) add('sources', id, source);
+      for (const layer of layers) add('layers', layer.id, layer);
+    });
+    if (error) this.dropOverlay(name, error);
+    return !error;
+  }
+
+  // 더한 덧그림을 고친다: updateOverlay(이름, map => map.getSource(id).setData(…)). 오류가 나면 그 덧그림만 버린다.
+  updateOverlay(name, change) {
+    if (this.disposed || !this.overlays.has(name)) return false;
+    const error = this.guarded(() => change(this.map));
+    if (error) this.dropOverlay(name, error);
+    return !error;
+  }
+
+  removeOverlay(name) {
+    const overlay = this.overlays.get(name);
+    if (!overlay) return false;
+    this.overlays.delete(name);
+    if (!this.disposed) this.guarded(() => {
+      for (const id of [...overlay.layers].reverse()) if (this.map.getLayer(id)) this.map.removeLayer(id);
+      for (const id of overlay.sources) if (this.map.getSource(id)) this.map.removeSource(id);
+    });
+    return true;
+  }
+
+  dropOverlay(name, error) {
+    const overlay = this.overlays.get(name);
+    if (!overlay) return;
+    this.removeOverlay(name);
+    console.warn(`[terrain] 덧그림 '${name}'을 버렸습니다(지형은 그대로).`, error?.message || error);
+    overlay.onError?.(error);
+  }
+
+  // MapLibre는 틀린 스타일 값을 던지지 않고 'error' 이벤트로 알린다. fn을 하는 동안 난 첫 오류를 돌려준다.
+  guarded(fn) {
+    const errors = this.guard = [];
+    try { fn(); } catch (error) { errors.push(error); } finally { this.guard = null; }
+    return errors[0] || null;
+  }
+
+  onMapError(e) {
+    if (this.guard) { this.guard.push(e?.error || new Error('지도 오류')); return; }
+    const name = [e?.sourceId, e?.layer?.id].map(id => this.overlayIds.get(id)).find(Boolean);
+    if (!name) { this.fail(); return; }
+    // MapLibre 이벤트 처리 중에 GPU 자원을 제거하지 않는다.
+    queueMicrotask(() => { if (!this.disposed) this.dropOverlay(name, e.error); });
+  }
 
   resize() { if (!this.disposed) { this.map.resize(); this.layoutLabels(); } }
   stop() { if (!this.disposed) this.map.stop(); }
