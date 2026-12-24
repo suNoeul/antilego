@@ -23,6 +23,8 @@
 .stage-map { position: relative; flex: 1 1 auto; min-height: 0; background: var(--sea); }
 .stage-map .terrain-map { position: absolute; inset: 0; font-family: var(--sans); }
 .stage-ctl { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.stage-seg { display: flex; align-items: center; gap: 4px; }
+.stage-seg-t { margin-right: 2px; font-size: 11px; color: var(--muted); }
 .stage .zbtn { width: 32px; height: 32px; font-size: 15px; opacity: 1; flex: none; }
 .stage .zbtn-txt { width: auto; padding: 0 10px; font-size: 12px; color: var(--ink); }
 /* 손가락으로 누르는 화면(터치, 좁은 폭)에서는 버튼을 키운다. */

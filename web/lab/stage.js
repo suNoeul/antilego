@@ -3,6 +3,8 @@
 // 패널의 MapLibre 지도(#terrain-map)를 그대로 옮겨 쓰므로 두 번째 GPU 컨텍스트나 타일 캐시를 만들지 않는다.
 // 지형을 쓸 수 없으면(?map=simple, 지형 실패) 여는 버튼을 조용히 숨긴다.
 const TILT = 50;
+const NOTE = '현대 지형 참고 · 고대 지형 복원 아님';
+const PANEL_LOOK = { exaggeration: 1 };   // 패널 지도의 보기. 무대를 닫을 때 이 값으로 되돌린다.
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export async function init(app, lab) {
@@ -23,13 +25,19 @@ export async function init(app, lab) {
   dialog.setAttribute('aria-label', '큰 지도');
   dialog.innerHTML = `
     <header class="stage-head">
-      <p id="stage-note" class="stage-note" role="status">현대 지형 참고 · 고대 지형 복원 아님</p>
+      <p id="stage-note" class="stage-note" role="status">${NOTE}</p>
       <button id="stage-close" class="zbtn zbtn-txt" type="button" autofocus>닫기</button>
     </header>
     <div id="stage-map" class="stage-map"></div>
     <footer class="stage-foot">
       <p class="stage-attr">지형 © <a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener noreferrer">Mapterhorn</a> · 해안선·강·호수 Natural Earth</p>
       <div class="stage-ctl" role="group" aria-label="큰 지도 조작">
+        <div class="stage-seg" role="group" aria-label="높이 과장">
+          <span class="stage-seg-t" aria-hidden="true">높이</span>
+          <button class="zbtn zbtn-txt" type="button" data-x="1" aria-pressed="false">1배</button>
+          <button class="zbtn zbtn-txt" type="button" data-x="2" aria-pressed="false">2배</button>
+          <button class="zbtn zbtn-txt" type="button" data-x="3" aria-pressed="false">3배</button>
+        </div>
         <button id="stage-tilt" class="zbtn zbtn-txt" type="button" aria-pressed="false">기울이기</button>
         <button id="stage-in" class="zbtn" type="button" aria-label="확대">+</button>
         <button id="stage-out" class="zbtn" type="button" aria-label="축소">−</button>
@@ -42,6 +50,7 @@ export async function init(app, lab) {
 
   let saved = null;      // 열 때 기억한 읽던 자리. null이면 닫힌 상태다.
   let selfNav = false;   // 무대가 스스로 바꾼 선택인지
+  const choice = { exaggeration: 2 };   // 무대의 보기. 다시 열어도 고른 값을 유지한다(새로 고치면 처음 값).
   const isOpen = () => !!saved;
   const live = () => (saved && app.terrain === saved.terrain && app.terrainActive() ? saved.terrain : null);
 
@@ -52,6 +61,10 @@ export async function init(app, lab) {
     part('stage-tilt').setAttribute('aria-pressed', String(t.map.getPitch() > 5));
     part('stage-in').disabled = zoom >= t.map.getMaxZoom() - .01;
     part('stage-out').disabled = zoom <= t.map.getMinZoom() + .01;
+    // 높이를 과장하면 화면에 밝힌다.
+    const x = t.look?.exaggeration || 1, note = NOTE + (x > 1 ? ` · 높이 ${x}배 과장` : '');
+    if (part('stage-note').textContent !== note) part('stage-note').textContent = note;
+    for (const b of dialog.querySelectorAll('[data-x]')) b.setAttribute('aria-pressed', String(Number(b.dataset.x) === x));
   }
 
   // 장면 범위를 큰 화면에 다시 맞춘 뒤 기울인다. 움직임 줄이기 설정이면 바로 옮긴다.
@@ -86,6 +99,7 @@ export async function init(app, lab) {
     holder.append(node);
     dialog.showModal();
     terrain.resize();
+    terrain.setLook?.(choice);
     map.on('moveend', sync);
     frame();
     sync();
@@ -98,7 +112,7 @@ export async function init(app, lab) {
     if (!s) return false;
     const t = live();
     saved = null;
-    if (t) { t.map.off('moveend', sync); t.map.stop(); }
+    if (t) { t.map.off('moveend', sync); t.map.stop(); t.setLook?.(PANEL_LOOK); }
     s.mark.replaceWith(node);
     if (dialog.open) dialog.close();
     if (restore && app.state.book === s.book && app.state.ch === s.ch) {
@@ -119,6 +133,11 @@ export async function init(app, lab) {
   part('stage-in').addEventListener('click', () => live()?.zoom(.7));
   part('stage-out').addEventListener('click', () => live()?.zoom(-.7));
   part('stage-reset').addEventListener('click', () => frame());
+  for (const b of dialog.querySelectorAll('[data-x]')) b.addEventListener('click', () => {
+    choice.exaggeration = Number(b.dataset.x);
+    live()?.setLook?.(choice);
+    sync();
+  });
   dialog.addEventListener('click', e => {
     if (e.target === dialog) { close(); return; }             // 무대 바깥(어두운 배경)을 누르면 닫는다
     const label = e.target.closest?.('.terrain-label[data-place]');

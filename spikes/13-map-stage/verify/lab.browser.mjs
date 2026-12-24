@@ -69,6 +69,18 @@ try {
       '지도가 무대 크기로 다시 그려짐');
     check(await js('return __antilego.state.open && document.getElementById("panel").getAttribute("aria-hidden") === "false"'), '패널은 뒤에서 열린 채 유지');
     check(await js('return __antilego.terrain.map.getPitch() > 40'), '무대는 기울인 구도로 시작');
+    // 높이 과장: 2배로 시작하고 화면에 밝힌다. 닫으면 패널 지도는 1배로 돌아간다.
+    check(s.note.includes('높이 2배 과장') && await js('return __antilego.terrain.look.exaggeration === 2 && __antilego.terrain.map.getTerrain().exaggeration === 2'),
+      '무대는 높이 2배로 시작하고 "높이 2배 과장"을 밝힘');
+    const h = {};
+    for (const x of [1, 3]) {
+      await clickSel(c, `#stage [data-x="${x}"]`); await settle();
+      h[x] = await js('const m = __antilego.terrain.map; return m.queryTerrainElevation(m.getCenter())');
+      if (x === 1) check(await js('return document.getElementById("stage-note").textContent === "현대 지형 참고 · 고대 지형 복원 아님"'), '1배에서는 과장 표기 없음');
+    }
+    check(h[1] > 50 && Math.abs(h[3] / h[1] - 3) < .05, `높이 3배에서 지형 높이가 3배 (${Math.round(h[1])}m → ${Math.round(h[3])}m)`);
+    check(await js(`const on = x => document.querySelector('#stage [data-x="' + x + '"]').getAttribute('aria-pressed');
+      return document.getElementById('stage-note').textContent.includes('높이 3배 과장') && on(3) === 'true' && on(1) === 'false' && on(2) === 'false'`), '고른 배율이 표기와 버튼에 반영');
     // 무대에서 다른 지명을 골라도 방문 기록이 늘지 않는다.
     await js('[...document.querySelectorAll("#stage .terrain-label[data-place]")].find(e => e.getAttribute("aria-pressed") === "false" && getComputedStyle(e).visibility !== "hidden").click()');
     await sleep(150);
@@ -79,6 +91,7 @@ try {
     s = await stage();
     check(!s.open && s.home, 'Esc로 무대가 닫히고 지도가 패널의 제자리로 돌아옴');
     check(await js('return __antilego.state.open && !__antilego.pick.open'), 'Esc가 무대만 닫고 패널은 그대로');
+    check(await js('return __antilego.terrain.look.exaggeration === 1 && __antilego.terrain.map.getTerrain().exaggeration === 1'), '닫으면 패널 지도는 높이 1배');
     const after = await view();
     check(same(before, after), `읽던 자리 복귀: 스크롤·선택·지도 시점·방문 기록 (${JSON.stringify(after.cam.map(v => +v.toFixed(4)))}, y=${after.y})`);
     if (!same(before, after)) console.log(JSON.stringify({ before, after }));

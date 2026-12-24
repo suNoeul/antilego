@@ -7,6 +7,9 @@
 
 - **구간 1 (커밋됨)**: 무대 보기 여닫기. `web/lab/stage.js`, `web/lab/stage.css`, 검사 `verify/lab.browser.mjs`(34건, 외부망 없음)와 드라이버 `verify/stage-driver.mjs`.
   `web/terrain.js`와 공용 파일은 아직 손대지 않았다.
+- **구간 2 (커밋됨)**: 높이 과장 1·2·3배. `web/terrain.js`에 `DEFAULT_LOOK`, `lookOf()`, `terrainStyle(…, look)`, `TerrainMap.look`, `setLook(patch)`를 더했다(기본 동작 그대로).
+  무대는 2배로 시작하고 닫으면 패널 지도를 1배로 되돌린다. 검사 `lab.unit.mjs`(19건), `lab.terrain.mjs`(12건, 실제 타일), `lab.browser.mjs`(39건).
+  MapLibre 확인: `setTerrain`을 null 없이 다시 부르면 DEM을 다시 받지 않는다. `queryTerrainElevation()`은 배율이 곱해진 절대 높이를 준다.
 - **Mapterhorn 조사 (끝남)**: RESULT.md의 "조사" 절에 모두 적었다. 다시 조사할 필요 없다.
 - **기준선**: 손대기 전 기본 검사는 3,258건 통과(exit 0). `--terrain`은 comparison 44/44, browser 33/33, context-browser 53/54로 **원래부터 1건 실패**한다
   ("mobile: Ps.23 시대 불특정이면 생략"). 남의 파일이라 고치지 않는다. 최종 보고에 적는다.
@@ -24,20 +27,10 @@
 
 ## 남은 일 (이 순서로, 구간마다 전체 검사 뒤 커밋)
 
-### 구간 2 — 높이 과장 1·2·3배
-- `web/terrain.js`에 선택 사항을 더한다. **기본값은 지금과 한 글자도 다르지 않게**(기존 `spikes/10-terrain/verify/unit.mjs`가 `style.terrain.exaggeration === 1`, `MAX_PITCH === 55` 등을 본다).
-  제안: `export const DEFAULT_LOOK = Object.freeze({ exaggeration: 1, relief: 'calm', tint: false, sky: false })`,
-  `terrainStyle(layers, colors, regions = [], look = DEFAULT_LOOK)`, `TerrainMap`에 `look` 속성과 `setLook(patch)`.
-  `theme()`가 `exaggeration: 1`을 박아 두고 있으니 `this.look`을 쓰게 고친다.
-- MapLibre 5.20 확인 사항: `map.setTerrain({ source: 'elevation', exaggeration: n })`을 **null을 거치지 않고** 부르면 타일을 다시 받지 않고 지형과 렌더 캐시만 새로 만든다.
-  `setTerrain(null)` 뒤에 다시 켜면 `tileManager.reload()`가 돌아 DEM을 다시 요청한다(기존 `theme()`가 그렇게 한다).
-- 무대에 "높이 [1배][2배][3배]" 선택(radiogroup)과 표기 "현대 지형 참고 · 고대 지형 복원 아님 · 높이 2배 과장"(`#stage-note`, role=status).
-  닫을 때 `setLook(DEFAULT_LOOK)`으로 패널 지도를 원래대로 돌린다.
-- `verify/lab.terrain.mjs`(실제 타일)를 만든다: `map.queryTerrainElevation()`이 과장 배율만큼 커지는지(값에 배율이 곱해져 나온다).
-  참고 실측(1배): 사해 −432, 갈릴리 −213, 여리고 −255, 예루살렘 745, 헤브론 909, 지중해 0(해저 지형 없음).
-- `verify/lab.unit.mjs`: 기본 look의 `terrainStyle` 결과가 look 인자를 안 준 결과와 같은지(JSON 비교).
-
 ### 구간 3 — 음영 다시 맞추기, 고도 색
+- `terrain.js`의 보기(look)에 항목을 더하는 방식으로 잇는다: `DEFAULT_LOOK`에 `relief: 'calm'`, `tint: false`를 더하고 `lookOf()`에서 값을 다듬고, `setLook()`에서 바뀐 항목만 지도에 반영한다.
+  `theme()`는 `terrainStyle(…, this.look)`의 페인트를 다시 입히므로, 색 레이어를 넣으면 `theme()`도 그 레이어를 다뤄야 한다.
+  `lab.unit.mjs`의 "기본 보기는 인자를 주지 않은 스타일과 같음" 검사가 기본 동작을 지켜 준다.
 - 음영: 탐색에서 좋았던 값은 `hillshade-exaggeration .8`, 그림자 `#4e5440`, 하이라이트 `#ffffff`(라이트). 지금 값(.4, `#777c60`)은 기울여도 평면과 구분이 안 된다.
   방향 315, anchor `map`은 그대로 둔다. `hillshade-method`의 `igor`는 standard와 비슷했고 `multidirectional`은 선명하지만 어수선했다. 다크 테마 값은 아직 안 맞췄다.
 - 고도 색: MapLibre 5.20에 `color-relief` 레이어가 있다(`color-relief-color`가 `["elevation"]` 보간, `color-relief-opacity`). `relief` 소스를 쓰고 `relief`(hillshade) 레이어 **앞**에 넣는다.

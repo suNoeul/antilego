@@ -1,0 +1,56 @@
+// 지도 무대(?lab=stage): 실제 지형 타일이 필요한 검사. `run.mjs --terrain`일 때만 돈다(인터넷 필요).
+import * as base from '../../08-versions/verify/cdp.mjs';
+const { evalJs, sleep, clickSel, metrics } = base;
+const ORIGIN = process.env.WEB_ORIGIN || 'http://127.0.0.1:8765';
+const c = await base.connect(Number(process.env.CDP_PORT || 9222)), failures = []; let count = 0;
+const js = code => evalJs(c, code);
+const check = (value, label) => { count++; console.log(`${value ? 'PASS' : 'FAIL'} | ${label}`); if (!value) failures.push(label); };
+const until = async (expr, tries = 300) => {
+  for (let i = 0; i < tries; i++) { if (await js(`return !!(${expr})`)) return true; await sleep(100); }
+  return false;
+};
+const settle = () => js(`const m = __antilego.terrain?.map; if (!m) return; await new Promise(done => {
+  const timer = setTimeout(done, 10000); m.once('idle', () => { clearTimeout(timer); done(); }); m.triggerRepaint(); });`);
+const demRequests = () => c.events.filter(e => e.method === 'Network.requestWillBeSent' && e.params.request.url.includes('tiles.mapterhorn.com')).length;
+const JERUSALEM = '[35.2345, 31.7767]';
+const height = () => js(`return __antilego.terrain.map.queryTerrainElevation(${JERUSALEM})`);
+await c.send('Network.enable'); await c.send('Page.enable'); await c.send('Runtime.enable');
+try {
+  await metrics(c, { width: 1280, height: 720 });
+  await c.send('Page.navigate', { url: 'about:blank' }); await sleep(100);
+  await c.send('Page.navigate', { url: ORIGIN + '/?lab=stage#Luke.10' });
+  await until('window.__antilego?.state.data?.chapter === 10');
+  await js('__antilego.setPanel(true)');
+  check(await until('__antilego.terrainActive()'), '실제 타일로 지형 지도 준비');
+  await settle();
+  const view = () => js(`const m = __antilego.terrain.map, p = m.getCenter(); return [p.lng, p.lat, m.getZoom(), m.getPitch(), m.getBearing()]`);
+  const before = await view(), flat = await height();
+  check(flat > 400 && flat < 1000, `패널 지도는 높이 1배 (예루살렘 ${Math.round(flat)}m)`);
+
+  const t0 = Date.now();
+  await clickSel(c, '#stage-open'); await settle();
+  console.log(`INFO | 무대 열기부터 다 그려질 때까지 ${Date.now() - t0}ms, 지형 타일 요청 누계 ${demRequests()}건`);
+  check(await js('return document.getElementById("stage").open && __antilego.terrain.look.exaggeration === 2 && document.getElementById("stage-note").textContent.includes("높이 2배 과장")'),
+    '무대는 높이 2배로 시작하고 화면에 밝힘');
+  const requests = demRequests(), heights = {};
+  for (const x of [1, 3, 2]) {
+    await clickSel(c, `#stage [data-x="${x}"]`); await settle();
+    heights[x] = await height();
+    check(await js(`return __antilego.terrain.map.getTerrain().exaggeration === ${x} && document.querySelector('#stage [data-x="${x}"]').getAttribute('aria-pressed') === 'true'`), `높이 ${x}배 선택`);
+  }
+  check(Math.abs(heights[2] / heights[1] - 2) < .03 && Math.abs(heights[3] / heights[1] - 3) < .03,
+    `지형 높이가 배율만큼 커짐 (${[1, 2, 3].map(x => Math.round(heights[x])).join(' / ')}m)`);
+  check(demRequests() === requests, `배율을 바꿔도 지형 타일을 다시 받지 않음 (${requests}건 유지)`);
+  check(await js('return !document.getElementById("stage-note").textContent.includes("과장") || __antilego.terrain.look.exaggeration > 1'), '과장 표기가 배율과 일치');
+
+  await js('__antilegoStage.close()'); await settle();
+  const after = await view();
+  check(before.every((v, i) => Math.abs(v - after[i]) < 1e-6), '닫으면 지도 시점 복귀');
+  check(await js('return __antilego.terrain.look.exaggeration === 1 && __antilego.terrain.map.getTerrain().exaggeration === 1') && Math.abs(await height() - flat) < 1,
+    '닫으면 패널 지도는 다시 높이 1배');
+  const errors = c.events.filter(e => e.method === 'Runtime.exceptionThrown' || e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error');
+  check(errors.length === 0, `JS 예외·console.error ${errors.length}건`);
+  if (errors.length) console.log(JSON.stringify(errors).slice(0, 2000));
+  console.log(`Map stage terrain: ${count - failures.length}/${count} PASS`);
+  if (failures.length) process.exitCode = 1;
+} finally { c.close(); }

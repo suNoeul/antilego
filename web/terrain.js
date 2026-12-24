@@ -4,6 +4,10 @@ import { regionOpacity, layoutRegionLabels } from './region-labels.js?v=__V__';
 export const TERRAIN_BOUNDS = [8, 24, 50, 43];
 export const MAX_PITCH = 55;
 export const DEM_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
+// 지형을 어떻게 보일지(선택 사항). 기본값은 패널 지도 그대로이며, 무대(?lab=stage)만 바꿔 쓴다.
+export const DEFAULT_LOOK = Object.freeze({ exaggeration: 1 });
+export const lookOf = look => ({ ...DEFAULT_LOOK,
+  exaggeration: [1, 2, 3].includes(Number(look?.exaggeration)) ? Number(look.exaggeration) : 1 });
 const VENDOR = './vendor/maplibre-gl-5.20.0/';
 const empty = () => ({ type: 'FeatureCollection', features: [] });
 const fc = features => ({ type: 'FeatureCollection', features });
@@ -61,7 +65,7 @@ export function placeLabels(items, width, height) {
   return result;
 }
 
-export function terrainStyle(layers, colors, regions = []) {
+export function terrainStyle(layers, colors, regions = [], look = DEFAULT_LOOK) {
   const dem = { type: 'raster-dem', tiles: [DEM_URL], encoding: 'terrarium',
     tileSize: 512, maxzoom: 12, bounds: TERRAIN_BOUNDS };
   const geo = data => ({ type: 'geojson', data: data || empty(), tolerance: .2 });
@@ -73,7 +77,7 @@ export function terrainStyle(layers, colors, regions = []) {
       land: geo(layers.land), lakes: geo(layers.lakes), rivers: geo(layers.rivers),
       regions: geo(regionData(regions)),
     },
-    terrain: { source: 'elevation', exaggeration: 1 },
+    terrain: { source: 'elevation', exaggeration: lookOf(look).exaggeration },
     layers: [
       { id: 'sea', type: 'background', paint: { 'background-color': colors.sea } },
       { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': colors.land } },
@@ -150,6 +154,7 @@ class TerrainMap {
     this.contextMarkers = [];
     this.scene = options.scene;
     this.key = options.key;
+    this.look = DEFAULT_LOOK;
     this.map = new lib.Map({
       container: options.container, style: terrainStyle(options.layers, palette(), this.scene.regions),
       center: [35.2, 31.8], zoom: 7, minZoom: 4, maxZoom: 12.5, maxPitch: MAX_PITCH,
@@ -370,7 +375,18 @@ class TerrainMap {
     for (const layer of terrainStyle(this.options.layers, palette()).layers) {
       for (const [key, value] of Object.entries(layer.paint || {})) this.map.setPaintProperty(layer.id, key, value);
     }
-    this.map.setTerrain({ source: 'elevation', exaggeration: 1 });
+    this.map.setTerrain({ source: 'elevation', exaggeration: this.look.exaggeration });
+  }
+
+  // 보기를 바꾼다(높이 과장 1·2·3배). 패널 지도는 부르지 않으며, 무대가 닫힐 때 DEFAULT_LOOK으로 되돌린다.
+  setLook(patch = {}) {
+    if (!this.loaded || this.disposed) return this.look;
+    const look = lookOf({ ...this.look, ...patch });
+    const changed = look.exaggeration !== this.look.exaggeration;
+    this.look = look;
+    // null을 거치지 않고 바꾸면 받아 둔 DEM을 다시 요청하지 않는다.
+    if (changed) this.map.setTerrain({ source: 'elevation', exaggeration: look.exaggeration });
+    return look;
   }
 
   resize() { if (!this.disposed) { this.map.resize(); this.layoutLabels(); } }
