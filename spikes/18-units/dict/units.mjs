@@ -56,7 +56,7 @@ export const UNITS = {
   maneh: { name: '마네', kind: 'weight', ...times(SHEKEL, 50), text: '오십 세겔의 무게로 봅니다.', src: ['isbe', 'bsb'], why: '세겔의 50배. BSB 각주는 570g이다' },
   manehEzek: { name: '마네', kind: 'weight', ...times(SHEKEL, 60), text: '이 절은 이십, 이십 오, 십 오 세겔을 더한 육십 세겔을 한 마네로 정합니다.', src: ['bible', 'bsb'], why: '에스겔 45:12의 60세겔. BSB 각주는 683.8g이다' },
   talent: { name: '달란트', kind: 'weight', ...times(SHEKEL, 3000), text: '가장 큰 무게 단위로, 삼천 세겔입니다(출 38:25-26).', src: ['isbe', 'bsb', 'bible'], why: '세겔의 3,000배. ISBE 31.1kg·43.6kg, BSB 각주 34.2kg이다' },
-  litra: { says: ['근'], name: '리트라', kind: 'weight', lo: 321, hi: 340, text: '로마의 무게 단위(로마 파운드)로, 우리의 한 근(600g)보다 가볍습니다.', src: ['isbe', 'mcs', 'bsb'], why: 'ISBE 4,950그레인(321g), McClintock·Strong 337g, BSB 각주 340g이다' },
+  litra: { says: ['근'], name: '리트라', kind: 'weight', lo: 321, hi: 340, text: '로마의 무게 단위(로마 파운드)입니다.', ko: '우리의 고기나 약재 한 근(600g)보다 가볍습니다.', src: ['isbe', 'mcs', 'bsb'], why: 'ISBE 4,950그레인(321g), McClintock·Strong 337g, BSB 각주 340g이다' },
   daric: { name: '다릭', kind: 'weight', lo: 8.3, hi: 8.4, text: '페르시아 금화입니다. 금화의 무게로 셈한 값입니다.', src: ['easton', 'mcs', 'bsb'], why: 'Easton·McClintock·Strong 약 128그레인(8.3g), BSB 각주 8.4g이다' },
 
   // ── 들이 ──
@@ -88,19 +88,20 @@ export const UNITS = {
   // ── 시간 ──
   hour: { name: '시', kind: 'hour', text: '해 뜰 때부터 해 질 때까지를 열둘로 나누어 세던 시각입니다. 철에 따라 조금씩 달랐습니다.', src: ['isbe', 'easton', 'bsb'], why: 'ISBE·Easton: 해 뜰 때부터 세며 여섯째 시가 정오. BSB 각주의 시각과 같다' },
   hourNight: { name: '시', kind: 'hour', night: true, text: '해 질 때부터 해 뜰 때까지를 열둘로 나누어 세던 시각입니다.', src: ['isbe'], why: '사도행전 23:23의 밤 시각' },
-  dayHours: { name: '시', kind: 'word', value: '열두 시간', text: '시각이 아니라 낮의 길이입니다. 해 뜰 때부터 해 질 때까지를 열둘로 나누었습니다.', src: ['isbe', 'easton'], why: '요한복음 11:9 "낮이 열 두시가 아니냐"' },
+  dayHours: { name: '시', kind: 'word', value: '열두 시간', text: '낮의 길이입니다. 해 뜰 때부터 해 질 때까지를 열둘로 나누었습니다.', ko: '열두 시라는 시각이 아닙니다.', src: ['isbe', 'easton'], why: '요한복음 11:9 "낮이 열 두시가 아니냐"' },
   hourSpan: { name: '시', kind: 'span', text: '낮을 열둘로 나눈 하나로, 오늘의 한 시간과 비슷합니다.', src: ['easton'], why: '시각이 아니라 시간의 길이로 쓰인 곳' },
   watch3of1: { name: '초경', kind: 'word', value: '저녁 6시쯤부터 밤 9~10시쯤까지', text: '밤을 나누어 파수를 서던 첫 차례입니다.', src: ['isbe', 'mcs', 'bsb'], why: '구약의 세 차례로 보면 밤 10시까지, BSB 각주는 밤 9시까지이다' },
-  watch3of2: { name: '이경', kind: 'word', value: '밤 10시쯤부터 새벽 2시쯤까지', text: '구약 때 밤을 셋으로 나눈 가운데 차례입니다. 우리 전통의 이경(밤 9~11시)과 다릅니다.', src: ['isbe', 'easton'], why: 'ISBE: 세 차례의 가운데(삿 7:19)' },
-  watch4of2: { name: '이경', kind: 'word', value: '밤 9시쯤부터 자정쯤까지', text: '신약 때 밤을 넷으로 나눈 둘째 차례입니다. 우리 전통의 이경(밤 9~11시)과 다릅니다.', src: ['isbe', 'mcs', 'bsb'], why: 'ISBE: 네 차례. BSB 각주: 밤 9시~새벽 3시(이경과 삼경)' },
-  watch4of3: { name: '삼경', kind: 'word', value: '자정쯤부터 새벽 3시쯤까지', text: '신약 때 밤을 넷으로 나눈 셋째 차례입니다. 우리 전통의 삼경(밤 11시~새벽 1시)과 다릅니다.', src: ['isbe', 'mcs', 'bsb'], why: 'ISBE: 네 차례. BSB 각주: 밤 9시~새벽 3시(이경과 삼경)' },
-  watch4of4: { name: '사경', kind: 'word', value: '새벽 3시쯤부터 6시쯤까지', text: '신약 때 밤을 넷으로 나눈 마지막 차례입니다. 우리 전통의 사경(새벽 1~3시)과 다릅니다.', src: ['isbe', 'mcs', 'bsb'], why: 'ISBE: 네 차례. BSB 각주: 새벽 3~6시' },
+  watch3of2: { name: '이경', kind: 'word', value: '밤 10시쯤부터 새벽 2시쯤까지', text: '구약 때 밤을 셋으로 나눈 가운데 차례입니다.', ko: '우리 전통의 이경(밤 9~11시)과 다릅니다.', src: ['isbe', 'easton'], why: 'ISBE: 세 차례의 가운데(삿 7:19)' },
+  watch4of2: { name: '이경', kind: 'word', value: '밤 9시쯤부터 자정쯤까지', text: '신약 때 밤을 넷으로 나눈 둘째 차례입니다.', ko: '우리 전통의 이경(밤 9~11시)과 다릅니다.', src: ['isbe', 'mcs', 'bsb'], why: 'ISBE: 네 차례. BSB 각주: 밤 9시~새벽 3시(이경과 삼경)' },
+  watch4of3: { name: '삼경', kind: 'word', value: '자정쯤부터 새벽 3시쯤까지', text: '신약 때 밤을 넷으로 나눈 셋째 차례입니다.', ko: '우리 전통의 삼경(밤 11시~새벽 1시)과 다릅니다.', src: ['isbe', 'mcs', 'bsb'], why: 'ISBE: 네 차례. BSB 각주: 밤 9시~새벽 3시(이경과 삼경)' },
+  watch4of4: { name: '사경', kind: 'word', value: '새벽 3시쯤부터 6시쯤까지', text: '신약 때 밤을 넷으로 나눈 마지막 차례입니다.', ko: '우리 전통의 사경(새벽 1~3시)과 다릅니다.', src: ['isbe', 'mcs', 'bsb'], why: 'ISBE: 네 차례. BSB 각주: 새벽 3~6시' },
   watch: { name: '경점', kind: 'word', value: '서너 시간쯤', text: '밤을 셋이나 넷으로 나누어 파수를 서던 한 차례입니다.', src: ['isbe', 'easton'], why: '밤 열두 시간을 셋이나 넷으로 나눈 길이' },
 };
 
 // 절에 따라 덧붙이는 말(dict/forms.mjs 의 note)
 export const NOTES = {
-  halfday: '반일경은 반나절에 가는 넓이입니다.',
+  halfday: '반나절에 가는 넓이입니다.',
+  deal: '원문은 에바의 10분의 1을 뜻하는 말입니다.',
   johnHour: '요한복음의 시각은 자정이나 정오부터 센 것으로 보는 견해도 있습니다.',
   num35: '히브리어 본문은 일천 규빗이고, 칠십인역은 이천 규빗입니다.',
   ezek40: '히브리어 본문은 육십 규빗이고, 칠십인역은 이십 규빗입니다.',

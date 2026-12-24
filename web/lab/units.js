@@ -79,11 +79,11 @@ export async function init(app, lab) {
     const x = Object.assign(document.createElement('button'), { type: 'button', className: 'unit-x', textContent: '×' });
     x.setAttribute('aria-label', '풀이 닫기');
     x.addEventListener('click', () => close(true));
-    note.append(line('unit-main', strong, d.value && ` ${d.value}`), line('unit-text', d.text),
+    note.append(line('unit-main', strong, d.name && ` ${d.name}`, d.value && ` ${d.name ? '· ' : ''}${d.value}`), line('unit-text', d.text),
       line('unit-src', `${d.varies ? '크기는 자료에 따라 다릅니다. ' : ''}근거: ${d.src.join(', ')}`), x);
     el.closest('.verse').after(note);
     el.setAttribute('aria-expanded', 'true'); el.setAttribute('aria-controls', note.id);
-    live.textContent = [d.head, d.value, d.text].filter(Boolean).join('. ');
+    live.textContent = [d.head, d.name, d.value, d.text].filter(Boolean).join('. ');
     keepInView(el, note);
   }
 

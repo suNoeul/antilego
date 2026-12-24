@@ -2,9 +2,9 @@
 
 const ONES = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
   thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
-  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, threescore: 60, fourscore: 80 };
+  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, threescore: 60, fourscore: 80, sixscore: 120 };
 const FRAC = { half: 2, third: 3, thirds: 3, quarter: 4, fourth: 4, fifth: 5, sixth: 6, tenth: 10, tenths: 10 };
-const ORDINAL = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12 };
+export const ORDINAL = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12 };
 const isNum = w => w in ONES || w === 'hundred' || w === 'thousand' || /^\d[\d,]*$/.test(w);
 
 // 낱말을 위치와 함께 자른다. "twenty-five", "two-tenths"의 붙임표도 낱말 경계로 본다.
@@ -66,4 +66,25 @@ export function numberSet(text) {
     set.add((before ? before.value : 1) + 0.5);
   }
   return set;
+}
+
+// 단위 낱말([s, e]) 앞뒤의 수를 읽는다. 돌려주는 구간은 수와 단위를 함께 싼다. 수가 없으면 qty 는 null 이다.
+//   "two and a half cubits" · "two cubits and a half" · "half a shekel" · "the fourth part of an hin" · "two or three firkins"
+export function readQuantityEn(text, s, e) {
+  const nums = findNumbersEn(text).filter(n => n.e <= s);
+  let qty = null, start = s, end = e;
+  for (const n of nums.reverse()) {
+    const gap = text.slice(n.e, s), half = /^ and (?:an?|one) half $/i.test(gap);
+    if (n.value === 0.5 && nums.some(x => x.value >= 1 && /^ and an? $/i.test(text.slice(x.e, n.s)))) continue;   // two and a half 의 half
+    if (!half && !/^[ -](?:(?:gold|silver|golden|other|great|long) )?$/i.test(gap) && !(n.value < 1 && /^ (?:parts? )?(?:of )?(?:(?:an?|one) )?$/i.test(gap))) continue;
+    qty = half ? n.value + 0.5 : n.value; start = n.s;
+    const low = nums.find(x => x.e < n.s && /^ or $/i.test(text.slice(x.e, n.s)));             // two or three, five and twenty or thirty
+    if (low && low.value < qty) { qty = [low.value, qty]; start = low.s; }
+    if (n.value < 1) { const a = /\b(?:the|an?) $/i.exec(text.slice(0, start)); if (a) start = a.index; }
+    break;
+  }
+  if (qty == null && !/s$/i.test(text.slice(s, e))) { const a = /\ban? $/i.exec(text.slice(0, s)); if (a) { qty = 1; start = a.index; } }   // a talent, an homer
+  const tail = /^ and half an? cubit\b|^ and (?:an?|one) half\b(?! (?:an? )?(?:homer|shekel|cubit|hin))/i.exec(text.slice(e));
+  if (tail && (qty == null || (typeof qty === 'number' && qty >= 1))) { qty = (qty ?? 1) + 0.5; end = e + tail[0].length; }
+  return { s: start, e: end, qty };
 }

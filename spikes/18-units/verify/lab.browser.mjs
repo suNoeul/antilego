@@ -7,12 +7,12 @@ const c = await connect(), failures = []; let count = 0;
 const js = code => evalJs(c, code);
 const check = (value, label, extra) => { count++; console.log(`${value ? 'PASS' : 'FAIL'} | ${label}`); if (!value) { failures.push(label); if (extra !== undefined) console.log('   ', JSON.stringify(extra)); } };
 const until = async expr => { for (let i = 0; i < 120; i++) { if (await js(`return !!(${expr})`)) return; await sleep(60); } throw new Error('Timeout: ' + expr); };
-const go = async (hash, lab = '&lab=units') => {
+const go = async (hash, lab = '&lab=units', ver = 'krv') => {
   await c.send('Page.navigate', { url: 'about:blank' });
-  await c.send('Page.navigate', { url: `${ORIGIN}/?map=simple${lab}#${hash}` });
+  await c.send('Page.navigate', { url: `${ORIGIN}/?map=simple&ver=${ver}${lab}#${hash}` });
   const [book, ch] = hash.split('.');
   await until(`window.__antilego?.state.data?.chapter === ${Number(ch)} && window.__antilego.state.book === "${book}"`);
-  if (lab.includes('units')) await until(`window.__labUnits?.chapter?.endsWith(":${book}.${ch}")`);
+  if (lab.includes('units')) await until(`window.__labUnits?.chapter === "${ver}:${book}.${ch}"`);
 };
 const mark = (v, t) => `[...document.querySelectorAll('.verse[data-v="${v}"] .unit')].find(x => x.textContent === ${JSON.stringify(t)})`;
 const note = () => js(`const n = document.querySelectorAll('.unit-note'); return n.length === 1 ? { text: n[0].innerText, verse: Number(n[0].previousElementSibling?.dataset.v) } : { count: n.length };`);
@@ -81,6 +81,18 @@ try {
   check(/품꾼의 20만 년 품삯쯤/.test(n.text) && /육천 데나리온/.test(n.text) && !/원화|만원|달러/.test(n.text), '돈은 품꾼의 품삯으로만 풀이', n);
   await js('location.hash = "#Ps.23"'); await until('__labUnits.chapter === "krv:Ps.23"');
   check(await js('return !document.querySelector(".unit") && document.querySelectorAll(".verse").length === 6'), '단위가 없는 장');
+
+  // 영어 역본: 표시가 데이터와 같고, 풀이에 단위의 우리말 이름이 함께 나온다. 자료가 없는 역본(ESV)에는 표시도 요청도 없다
+  for (const [ver, chap, v, t, want] of [['kjv', 'Exod.25', 10, 'two cubits and a half', /two cubits and a half\s+규빗 · 약 1\.1~1\.3m/], ['bsb', 'Matt.18', 24, 'ten thousand talents', /ten thousand talents\s+달란트 · 품꾼의 20만 년 품삯쯤/]]) {
+    await go(chap, '&lab=units', ver);
+    const [book, ch] = chap.split('.'), data = json(`${ver}/books/${book}/${ch}.json`), rows = json(`lab/units/${ver}.json`)[chap];
+    const r = await js(`const m = await import('/lab/annotate.js'); ${mark(v, t)}.click();
+      return { marks: [...document.querySelectorAll('.unit')].map(x => x.textContent).join('|'), texts: [...document.querySelectorAll('.verse')].map(p => m.verseText(p).text).join('\\n'), note: document.querySelector('.unit-note')?.innerText }`);
+    check(r.marks === rows.map(x => x[2]).join('|') && r.texts === data.verses.map(x => x.text).join('\n') && want.test(r.note), `${ver.toUpperCase()} ${chap}: 표시와 풀이`, { ...r, texts: undefined });
+  }
+  from = c.events.length;
+  await js(`document.dispatchEvent(new CustomEvent('antilego:chapter', { detail: { book: 'Matt', ch: 18, ver: 'esv' } })); await new Promise(r => setTimeout(r, 200));`);
+  check(asked().length === 0 && await js('return !document.querySelector(".unit")'), '자료가 없는 역본(ESV)에는 표시도 요청도 없음', asked());
 
   // 6) 지명과 함께: 지명 단추는 그대로 눌린다
   await go('Acts.1');
