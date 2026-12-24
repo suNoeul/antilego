@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="지도: 소라, 에스다올, 마하네단">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="지도: 소라, 에스다올, 마하네단" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">
 <title>사사기 13장 지도</title>
 <desc>점은 지명의 대표 좌표입니다. 실제 이동 경로나 걸린 시간을 나타내지 않습니다. 해안선·강·호수는 현대 지형 자료입니다.</desc>
 <metadata>출처
@@ -15,10 +15,10 @@
 <circle cx="289.1" cy="285.3" r="4" fill="#8a5a2b" data-place="a08174b"><title>소라</title></circle>
 <circle cx="292.2" cy="158.7" r="2" fill="#c7b8a3" data-place="a355b6e"><title>에스다올</title></circle>
 <circle cx="350.9" cy="263.8" r="2" fill="#c7b8a3" data-place="ab3fd96"><title>마하네단</title></circle>
-<text x="289.1" y="305.3" fill="#2b2b2b" text-anchor="middle" font-size="13" font-weight="700" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">소라</text>
-<text x="292.2" y="174.7" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">에스다올</text>
-<text x="350.9" y="279.8" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">마하네단</text>
+<text x="289.1" y="305.3" fill="#2b2b2b" text-anchor="middle" font-size="13" font-weight="700">소라</text>
+<text x="292.2" y="174.7" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">에스다올</text>
+<text x="350.9" y="279.8" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">마하네단</text>
 <rect x="0" y="444" width="640" height="36" fill="#fffdf8"/>
-<text x="8" y="459" font-size="10" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif" fill="#7d6f5c">OpenBible.info Bible Geocoding, STEPBible TIPNR (CC BY 4.0, 가공) · Natural Earth 1:10m (public domain)</text>
-<text x="8" y="472" font-size="10" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif" fill="#7d6f5c">성경전서 개역한글판 © 대한성서공회</text>
+<text x="8" y="459" font-size="10" fill="#7d6f5c">OpenBible.info Bible Geocoding, STEPBible TIPNR (CC BY 4.0, 가공) · Natural Earth 1:10m (public domain)</text>
+<text x="8" y="472" font-size="10" fill="#7d6f5c">성경전서 개역한글판 © 대한성서공회</text>
 </svg>

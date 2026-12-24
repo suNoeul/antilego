@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="지도: 아이, 여리고, 기브온, 예루살렘, 헤브론, 야르뭇, 라기스, 에글론, 길갈, 벧호론, 아세가, 막게다, 아얄론, 립나, 게셀, 드빌, 남방, 가데스, 가사, 고센. 주변 나라·지역의 대략적 위치: 요단 동편">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="지도: 아이, 여리고, 기브온, 예루살렘, 헤브론, 야르뭇, 라기스, 에글론, 길갈, 벧호론, 아세가, 막게다, 아얄론, 립나, 게셀, 드빌, 남방, 가데스, 가사, 고센. 주변 나라·지역의 대략적 위치: 요단 동편" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">
 <title>여호수아 10장 지도</title>
 <desc>점은 지명의 대표 좌표입니다. 실제 이동 경로나 걸린 시간을 나타내지 않습니다. 해안선·강·호수는 현대 지형 자료입니다. 옅은 이름(요단 동편)은 나라·지역의 대략적인 위치이며, 국경이나 지배 범위가 아닙니다.</desc>
 <metadata>출처
@@ -52,27 +52,27 @@
 <circle cx="216.5" cy="370" r="2" fill="#c7b8a3" data-place="ac2cef0"><title>가데스</title></circle>
 <circle cx="224.9" cy="170.3" r="2" fill="#c7b8a3" data-place="aa8edd2"><title>가사</title></circle>
 <circle cx="326.2" cy="192.8" r="2" fill="#c7b8a3" data-place="ad3e63c"><title>고센</title></circle>
-<text x="383.8" y="90" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">아이</text>
-<text x="420.4" y="100.6" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">여리고</text>
-<text x="368.3" y="106.2" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">기브온</text>
-<text x="378.4" y="122.7" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">예루살렘</text>
-<text x="352.1" y="181.4" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">헤브론</text>
-<text x="326.8" y="138.7" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">야르뭇</text>
-<text x="301.7" y="172.1" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">라기스</text>
-<text x="317.4" y="189.2" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">에글론</text>
-<text x="423.5" y="77.2" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">길갈</text>
-<text x="348.4" y="74.1" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">벧호론</text>
-<text x="318.9" y="119.6" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">아세가</text>
-<text x="325.1" y="158.2" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">막게다</text>
-<text x="323.7" y="101.5" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">아얄론</text>
-<text x="297.9" y="157.1" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">립나</text>
-<text x="315.6" y="82.5" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">게셀</text>
-<text x="334.7" y="203.1" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">드빌</text>
-<text x="300" y="246.8" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">남방</text>
-<text x="216.5" y="386" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">가데스</text>
-<text x="224.9" y="186.3" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">가사</text>
-<text x="326.2" y="226.8" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">고센</text>
+<text x="383.8" y="90" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">아이</text>
+<text x="420.4" y="100.6" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">여리고</text>
+<text x="368.3" y="106.2" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">기브온</text>
+<text x="378.4" y="122.7" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">예루살렘</text>
+<text x="352.1" y="181.4" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">헤브론</text>
+<text x="326.8" y="138.7" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">야르뭇</text>
+<text x="301.7" y="172.1" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">라기스</text>
+<text x="317.4" y="189.2" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">에글론</text>
+<text x="423.5" y="77.2" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">길갈</text>
+<text x="348.4" y="74.1" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">벧호론</text>
+<text x="318.9" y="119.6" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">아세가</text>
+<text x="325.1" y="158.2" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">막게다</text>
+<text x="323.7" y="101.5" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">아얄론</text>
+<text x="297.9" y="157.1" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">립나</text>
+<text x="315.6" y="82.5" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">게셀</text>
+<text x="334.7" y="203.1" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">드빌</text>
+<text x="300" y="246.8" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">남방</text>
+<text x="216.5" y="386" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">가데스</text>
+<text x="224.9" y="186.3" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">가사</text>
+<text x="326.2" y="226.8" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400">고센</text>
 <rect x="0" y="444" width="640" height="36" fill="#fffdf8"/>
-<text x="8" y="459" font-size="10" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif" fill="#7d6f5c">옅은 이름은 나라·지역의 대략적인 위치 · OpenBible.info Bible Geocoding, STEPBible TIPNR (CC BY 4.0, 가공)</text>
-<text x="8" y="472" font-size="10" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif" fill="#7d6f5c">Natural Earth 1:10m (public domain) · 성경전서 개역한글판 © 대한성서공회</text>
+<text x="8" y="459" font-size="10" fill="#7d6f5c">옅은 이름은 나라·지역의 대략적인 위치 · OpenBible.info Bible Geocoding, STEPBible TIPNR (CC BY 4.0, 가공)</text>
+<text x="8" y="472" font-size="10" fill="#7d6f5c">Natural Earth 1:10m (public domain) · 성경전서 개역한글판 © 대한성서공회</text>
 </svg>

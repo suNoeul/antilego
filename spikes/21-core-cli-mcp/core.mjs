@@ -190,6 +190,7 @@ export function createCore({ web = new URL('../../web/', import.meta.url), data 
   // 출처 스스로 '위치를 모름' · '지명이 아님'으로 본 곳. places.json 의 좌표는 덜 유력한 후보의 것이라 쓰지 않는다.
   const unsettled = lazy(() => JSON.parse(readFileSync(new URL('unsettled.json', import.meta.url), 'utf8')).places);
   const UNSETTLED = '출처 자료(OpenBible.info)가 위치를 모르거나 지명이 아닐 수 있다고 본 곳';
+  const PRIMEVAL = '이 장에는 위치를 확정하기 어려운 지명이 있습니다.';          // 창세기 1–11장(eras.json 의 판정)
 
   const label = id => `${places()[id].ko || places()[id].en} (${places()[id].en})`;
 
@@ -261,12 +262,14 @@ export function createCore({ web = new URL('../../web/', import.meta.url), data 
 
   // --- 지명 목록 ---
   function listPlaces(passage, { version } = {}) {
-    const { ref, ver, chapter, all } = open(passage, version);
+    const { ref, ver, chapter, all, unknown, era } = open(passage, version);
     return {
       passage: ref.id, title: ref.title, version: ver.id, version_name: ver.name,
       places: all.map(id => { const p = places()[id], why = unsettled()[id];
         return { id, ko: p.ko, en: p.en, lat: why ? null : p.lat, lon: why ? null : p.lon,
           count: chapter.places.find(x => x.p === id).n, verses: placeVerses(chapter, id), ...(why ? { unsettled: why } : {}) }; }),
+      notes: [...(era?.id === 'primeval' ? [`${PRIMEVAL} 좌표는 자료의 대표점일 뿐입니다.`] : []),
+        ...(unknown.length ? [`좌표를 적지 않은 지명: ${unknown.map(label).join(', ')}. ${UNSETTLED}입니다.`] : [])],
       attribution: attributionLines(ver),
     };
   }
@@ -337,17 +340,17 @@ export function createCore({ web = new URL('../../web/', import.meta.url), data 
     const range = { west: lon(0), east: lon(width), south: lat(mapHeight), north: lat(0) };
 
     const notes = [
-      ...(primeval ? ['이 장에는 위치를 확정하기 어려운 지명이 있습니다. 점은 자료의 대표 좌표일 뿐입니다.'] : []),
+      ...(primeval ? [`${PRIMEVAL} 점은 자료의 대표 좌표일 뿐입니다.`] : []),
       ...(unknown.length ? [`그리지 않은 지명: ${unknown.map(label).join(', ')}. ${UNSETTLED}입니다.`] : []),
       ...(outside.length ? [`그림 밖에 있는 지명 ${outside.length}곳: ${listed(outside.map(id => places()[id].ko))}.`] : []),
       ...(unlabeled.length ? [`이름 자리가 모자라 점만 찍은 지명 ${unlabeled.length}곳: ${listed(unlabeled.map(d => d.ko))}. 크기를 키우면 이름이 더 나옵니다.`] : []),
-      ...(beyond ? [`지형 자료는 동경 ${west}–${east}°, 북위 ${south}–${north}°까지입니다. 점선 밖은 자료가 없어 비워 두었습니다.`] : []),
+      ...(beyond ? [`점선 밖은 해안선 자료가 없는 곳(자료 범위는 동경 ${west}–${east}°, 북위 ${south}–${north}°)이라 바탕을 비웠습니다. 지명의 점은 점선 밖에도 찍습니다.`] : []),
       ...(contextNames.length ? [`옅은 이름(${contextNames.join(', ')})은 나라·지역의 대략적인 위치이며, 국경이나 지배 범위가 아닙니다.`] : []),
     ];
     const attribution = attributionLines(ver, true);
     const finish = tol => {
       const { root } = tol === 0 ? drawn : { root: drawScene(scene, layers(), width, mapHeight).root };
-      trimPaths(root, width, mapHeight, { tolerance: tol });
+      trimPaths(root, width, mapHeight, { tolerance: tol, grid: tol >= .5 ? 1 : .01 });
       paint(root, look);
       root.setAttribute('font-family', SANS);
       if (beyond) leaveUnknownBlank(root, box, width, mapHeight, look);

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="지도: 이달리야, 아시아, 아드라뭇데노, 데살로니가, 시돈, 구브로, 길리기아, 밤빌리아, 루기아, 무라성, 알렉산드리아, 니도, 살모네, 그레데, 미항, 라새아성, 뵈닉스, 가우다, 스르디스, 아드리아 바다. 주변 나라·지역의 대략적 위치: 로마·이탈리아, 유대·팔레스타인, 마게도냐, 아가야">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="지도: 이달리야, 아시아, 아드라뭇데노, 데살로니가, 시돈, 구브로, 길리기아, 밤빌리아, 루기아, 무라성, 알렉산드리아, 니도, 살모네, 그레데, 미항, 라새아성, 뵈닉스, 가우다, 스르디스, 아드리아 바다. 주변 나라·지역의 대략적 위치: 로마·이탈리아, 유대·팔레스타인, 마게도냐, 아가야" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">
 <title>사도행전 27장 지도</title>
-<desc>점은 지명의 대표 좌표입니다. 실제 이동 경로나 걸린 시간을 나타내지 않습니다. 해안선·강·호수는 현대 지형 자료입니다. 지형 자료는 동경 8–50°, 북위 24–43°까지입니다. 점선 밖은 자료가 없어 비워 두었습니다. 옅은 이름(로마·이탈리아, 유대·팔레스타인, 마게도냐, 아가야)은 나라·지역의 대략적인 위치이며, 국경이나 지배 범위가 아닙니다.</desc>
+<desc>점은 지명의 대표 좌표입니다. 실제 이동 경로나 걸린 시간을 나타내지 않습니다. 해안선·강·호수는 현대 지형 자료입니다. 점선 밖은 해안선 자료가 없는 곳(자료 범위는 동경 8–50°, 북위 24–43°)이라 바탕을 비웠습니다. 지명의 점은 점선 밖에도 찍습니다. 옅은 이름(로마·이탈리아, 유대·팔레스타인, 마게도냐, 아가야)은 나라·지역의 대략적인 위치이며, 국경이나 지배 범위가 아닙니다.</desc>
 <metadata>출처
 - 성경전서 개역한글판 (대한성서공회, 저작재산권 만료 · 성명표시) https://www.bskorea.or.kr/ · 변경: 없음 — 원문 그대로
 - OpenBible.info Bible Geocoding (CC BY 4.0) https://www.openbible.info/geo/ · 라이선스 https://creativecommons.org/licenses/by/4.0/ · 변경: 장소 선별·좌표 대표점 선택·한글 지명 매핑
@@ -57,28 +57,28 @@
 <circle cx="322.9" cy="255" r="2" fill="#5a5048" data-place="aca2b0a"><title>가우다</title></circle>
 <circle cx="209.5" cy="332.4" r="2" fill="#5a5048" data-place="ad36371"><title>스르디스</title></circle>
 <circle cx="228.1" cy="181.6" r="2" fill="#5a5048" data-place="adc77fb"><title>아드리아 바다</title></circle>
-<text x="106.7" y="107.3" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">이달리야</text>
-<text x="401.5" y="188.3" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">아시아</text>
-<text x="376" y="162.7" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">아드라뭇데노</text>
-<text x="301.7" y="136.4" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">데살로니가</text>
-<text x="533.3" y="300.6" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">시돈</text>
-<text x="489.1" y="267.2" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">구브로</text>
-<text x="524.4" y="222.8" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">길리기아</text>
-<text x="451.8" y="220.8" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">밤빌리아</text>
-<text x="431.3" y="206" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">루기아</text>
-<text x="432.9" y="238" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">무라성</text>
-<text x="431.3" y="355.7" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">알렉산드리아</text>
-<text x="384.3" y="228.1" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">니도</text>
-<text x="364.4" y="259.8" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">살모네</text>
-<text x="338" y="239" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">그레데</text>
-<text x="336.3" y="268.8" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">미항</text>
-<text x="336.5" y="286.5" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">라새아성</text>
-<text x="317.7" y="250.5" fill="#e8e2d8" text-anchor="end" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">뵈닉스</text>
-<text x="322.9" y="307" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">가우다</text>
-<text x="209.5" y="348.4" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">스르디스</text>
-<text x="228.1" y="197.6" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">아드리아 바다</text>
+<text x="106.7" y="107.3" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">이달리야</text>
+<text x="401.5" y="188.3" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">아시아</text>
+<text x="376" y="162.7" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">아드라뭇데노</text>
+<text x="301.7" y="136.4" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">데살로니가</text>
+<text x="533.3" y="300.6" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">시돈</text>
+<text x="489.1" y="267.2" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">구브로</text>
+<text x="524.4" y="222.8" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">길리기아</text>
+<text x="451.8" y="220.8" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">밤빌리아</text>
+<text x="431.3" y="206" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">루기아</text>
+<text x="432.9" y="238" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">무라성</text>
+<text x="431.3" y="355.7" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">알렉산드리아</text>
+<text x="384.3" y="228.1" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">니도</text>
+<text x="364.4" y="259.8" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">살모네</text>
+<text x="338" y="239" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">그레데</text>
+<text x="336.3" y="268.8" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">미항</text>
+<text x="336.5" y="286.5" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">라새아성</text>
+<text x="317.7" y="250.5" fill="#e8e2d8" text-anchor="end" font-size="11" font-weight="400">뵈닉스</text>
+<text x="322.9" y="307" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">가우다</text>
+<text x="209.5" y="348.4" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">스르디스</text>
+<text x="228.1" y="197.6" fill="#e8e2d8" text-anchor="middle" font-size="11" font-weight="400">아드리아 바다</text>
 <rect x="0" y="431" width="640" height="49" fill="#201d1a"/>
-<text x="8" y="446" font-size="10" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif" fill="#a09384">점선 밖은 지형 자료가 없는 곳 · 옅은 이름은 나라·지역의 대략적인 위치</text>
-<text x="8" y="459" font-size="10" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif" fill="#a09384">OpenBible.info Bible Geocoding, STEPBible TIPNR (CC BY 4.0, 가공) · Natural Earth 1:10m (public domain)</text>
-<text x="8" y="472" font-size="10" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif" fill="#a09384">성경전서 개역한글판 © 대한성서공회</text>
+<text x="8" y="446" font-size="10" fill="#a09384">점선 밖은 지형 자료가 없는 곳 · 옅은 이름은 나라·지역의 대략적인 위치</text>
+<text x="8" y="459" font-size="10" fill="#a09384">OpenBible.info Bible Geocoding, STEPBible TIPNR (CC BY 4.0, 가공) · Natural Earth 1:10m (public domain)</text>
+<text x="8" y="472" font-size="10" fill="#a09384">성경전서 개역한글판 © 대한성서공회</text>
 </svg>

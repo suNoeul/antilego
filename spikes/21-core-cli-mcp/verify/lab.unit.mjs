@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { renderScene, clampView, BASE_VIEW } from '../../../web/map.js';
 import { regionLabels } from '../../../web/region-labels.js';
 import { createCore, buildScene, indexEras, eraOf, drawScene, distanceKm, directionOf, relation, InputError } from '../core.mjs';
-import { SvgNode, node, serialize, withSvgDocument } from '../svg-dom.mjs';
+import { SvgNode, node, serialize, trimPath, withSvgDocument } from '../svg-dom.mjs';
 import { readThemes, themeOf } from '../theme.mjs';
 import { findUnsettled } from '../build-unsettled.mjs';
 import { MODERN, startServer } from './mcp-client.mjs';
@@ -133,6 +133,8 @@ equal(judg.places.map(p => [p.id, p.ko, p.en, p.lat, p.lon, p.count, p.verses]),
   ['a355b6e', '에스다올', 'Eshtaol', places.a355b6e.lat, places.a355b6e.lon, 1, [25]],
   ['ab3fd96', '마하네단', 'Mahaneh-dan 1', places.ab3fd96.lat, places.ab3fd96.lon, 1, [25]]].sort((a, b) =>
   judg.places.findIndex(p => p.id === a[0]) - judg.places.findIndex(p => p.id === b[0])), '사사기 13장의 지명');
+equal([core.listPlaces('Josh.10').notes, core.listPlaces('Gen.2').notes.map(n => n.split('.')[0]), core.listPlaces('Gen.10').notes.length],
+  [[], ['이 장에는 위치를 확정하기 어려운 지명이 있습니다', '좌표를 적지 않은 지명: 에덴 (Eden 1)'], 1], '좌표를 쓸 때 조심할 점');
 for (const [ver, own, others] of [['krv', '개역한글판', /King James|Berean/], ['kjv', 'King James', /개역한글|Berean/], ['bsb', 'Berean', /개역한글|King James/]]) {
   const lines = core.listPlaces('Judg.13', { version: ver }).attribution.join('\n');
   ok(lines.includes(own) && !others.test(lines), `${ver} 본문의 출처만 적음`);
@@ -225,6 +227,9 @@ equal([core.render('Acts.27').svg.includes('no-data'), core.render('Josh.10').sv
 const full = core.render('Acts.27'), slim = core.render('Acts.27', { maxChars: 32000 });
 ok(full.svg.length > 90000 && slim.svg.length <= 32000 && slim.tolerance > 0, `글자 수 제한 ${full.svg.length} → ${slim.svg.length}`);
 equal(slim.places, full.places, '윤곽만 줄고 점과 이름은 그대로');
+const isle = 'M5.1 5.1L5.3 5.1L5.3 5.3Z', ring = 'M0.3 0.4L10.6 0.2L20.4 10.7L0.3 10.2Z', size = { W: 100, H: 100, filled: true };
+equal([trimPath(ring, size), trimPath(ring, { ...size, grid: 1 })], ['M.3 .4l10.3-.2 9.8 10.5-20.1-.5z', 'M0 0l11 0 9 11-20-1z'], '윤곽을 짧게 적기');
+ok(trimPath(isle, { ...size, tolerance: .5, grid: 1 }).startsWith('M5 5l'), '한 점으로 줄어든 섬도 사라지지 않음');
 const bare = core.render('Josh.10', { credit: false });
 ok(bare.map_height === 480 && !bare.svg.includes('font-size="10"') && bare.svg.includes('<metadata>'), '출처 줄을 빼도 metadata 에는 남음');
 
@@ -292,16 +297,21 @@ try {
 const NAMES = ['render_passage_map', 'list_places', 'describe_scene'], INLINE = { maxChars: 24000 };
 const failure = r => [r.error?.code, 'result' in r];
 // 세 도구를 불러 코어의 결과와 맞춰 본다. 새 규격과 옛 규격에서 똑같이 돌린다.
-async function roundTrip(call, era) {
+async function roundTrip(call, era, { outputSchema }) {
   for (const [args, options] of [[{ passage: 'Josh.10' }, {}], [{ passage: 'Acts.27', theme: 'dark' }, { theme: 'dark' }],
     [{ passage: '사사기 13장', place: 'a08174b', width: 640, height: 360, version: null }, { place: 'a08174b', height: 360 }]]) {
     const { result } = await call('render_passage_map', args), map = core.render(args.passage, { ...options, ...INLINE });
     equal([result.content.map(c => c.type), result.content[1].text, 'isError' in result], [['text', 'text'], map.svg, false], `${era} render ${args.passage}`);
     ok(parseXml(result.content[1].text).tag === 'svg' && result.content[0].text.startsWith(`${map.title} 지도`) && map.notes.every(n => result.content[0].text.includes(n)), `${era} 그림의 설명`);
   }
+  const about = async passage => (await call('render_passage_map', { passage })).result.content[0].text;
+  const [acts, ezek] = ['Acts.27', 'Ezek.28'].map(p => core.listPlaces(p).places.length);
+  ok((await about('Acts.27')).includes(`이 장의 지명 ${acts}곳을 모두 그렸습니다: `), `${era} 모두 그렸을 때`);
+  ok(new RegExp(`이 장의 지명 ${ezek}곳 가운데 ${ezek - 1}곳을 그렸습니다: [^\\n]*\\n그리지 않은 지명: 에덴`).test(await about('Ezek.28')), `${era} 빠진 지명을 밝힘`);
   const { result: list } = await call('list_places', { passage: 'Ezek.28', version: 'kjv' });
   equal(list.structuredContent, core.listPlaces('Ezek.28', { version: 'kjv' }), `${era} list_places`);
   equal(JSON.parse(list.content[0].text), list.structuredContent, `${era} 구조화된 결과와 같은 글`);
+  equal(Object.keys(list.structuredContent), outputSchema.required, `${era} 결과의 모양이 outputSchema 와 같음`);
   const { result: said } = await call('describe_scene', { passage: 'Josh.10', place: 'aede336' });
   equal(said.content, [{ type: 'text', text: core.describe('Josh.10', { place: 'aede336' }).text }], `${era} describe_scene`);
   // 모델이 읽고 고칠 수 있는 오류는 규격 오류가 아니라 도구의 답으로 돌려준다.
@@ -331,7 +341,7 @@ async function roundTrip(call, era) {
     const r = await s.modern('tools/call', { name, arguments: args });
     assert.ok(r.result.resultType === 'complete' && r.result._meta['io.modelcontextprotocol/serverInfo'], '새 규격의 결과 모양');
     return r;
-  }, '새 규격');
+  }, '새 규격', listed.tools[1]);
   equal(failure(await s.modern('tools/call', { name: 'draw_route', arguments: {} })), [-32602, false], '없는 도구');
   equal(failure(await s.modern('tools/call', { name: 'list_places', arguments: ['Josh.10'] })), [-32602, false], '모양이 틀린 인자');
   equal(failure(await s.modern('tools/list', { cursor: 'x' })), [-32602, false], '낸 적 없는 cursor');
@@ -351,7 +361,7 @@ for (const [asked, agreed] of [['2025-11-25', '2025-11-25'], ['2025-06-18', '202
   s.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');                    // 알림에는 답하지 않는다: 다음 답은 tools/list 의 것
   const { result: listed } = await s.request('tools/list');
   equal([Object.keys(listed), listed.tools.map(t => t.name)], [['tools'], NAMES], '옛 규격의 tools/list');
-  if (asked === '2025-11-25') await roundTrip((name, args) => s.request('tools/call', { name, arguments: args }), '옛 규격');
+  if (asked === '2025-11-25') await roundTrip((name, args) => s.request('tools/call', { name, arguments: args }), '옛 규격', listed.tools[1]);
   equal(failure(await s.request('resources/list')), [-32601, false], '옛 규격의 없는 메서드');
   equal((await s.modern('tools/list')).result.resultType, 'complete', '같은 프로세스에서 새 규격도 받음');
   equal((await s.close()).code, 0, '끝내기');

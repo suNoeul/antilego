@@ -38,8 +38,8 @@ function main(argv) {
     const list = core.listPlaces(passage, { version });
     if (values.json) return JSON.stringify(list, null, 2) + '\n';
     return [`${list.title} (${list.version_name}) — 지명 ${list.places.length}곳`,
-      ...list.places.map(p => `${p.id}  ${p.ko} (${p.en})  ${p.unsettled ? `위치 자료 없음: ${p.unsettled}` : `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`}  ${p.verses.join(', ')}절`),
-      '', '출처', ...list.attribution.map(a => '- ' + a), ''].join('\n');
+      ...list.places.map(p => `${p.id}  ${p.ko} (${p.en})  ${p.unsettled ? `좌표 없음(출처의 표시: ${p.unsettled})` : `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`}  ${p.verses.join(', ')}절`),
+      ...(list.notes.length ? ['', ...list.notes] : []), '', '출처', ...list.attribution.map(a => '- ' + a), ''].join('\n');
   }
 
   const size = /^(\d+)[x×](\d+)$/i.exec(values.size ?? '640x480');
