@@ -58,6 +58,8 @@ jobs:
         run: |
           V="${GITHUB_SHA::7}"
           sed -i "s/__V__/$V/g" web/index.html web/app.js web/map.js web/terrain.js web/context-panel.js
+          # 실험 기능(web/lab.js, web/lab/)은 파일이 늘어나므로 목록 대신 찾아서 바꾼다.
+          find web/lab.js web/lab -type f \( -name '*.js' -o -name '*.css' \) -exec sed -i "s/__V__/$V/g" {} +
           echo "version = $V"
           grep -o 'app\.js?v=[0-9a-f]*' web/index.html
       - name: Upload artifact (web/ only)

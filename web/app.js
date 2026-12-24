@@ -134,6 +134,14 @@ function syncTerrainUI() {
   }
 }
 
+// 실험 기능(web/lab)에 지형 지도가 준비됐다고 한 번 알린다.
+let terrainAnnounced = null;
+function announceTerrain() {
+  if (!terrainActive() || terrainAnnounced === terrain) return;
+  terrainAnnounced = terrain;
+  document.dispatchEvent(new CustomEvent('antilego:terrain'));
+}
+
 async function ensureTerrain() {
   if (simpleMap || terrainFailed || terrainStarting || terrain || !state.open) return;
   terrainStarting = true;
@@ -144,7 +152,7 @@ async function ensureTerrain() {
     terrain = await createTerrain({
       container: $('terrain-map'), layers: state.layers, scene: scene(), key: terrainKey(),
       isOpen: () => state.open && !simpleMap && !document.hidden,
-      onReady: () => { syncTerrainUI(); if (state.open) terrain?.resize(); },
+      onReady: () => { syncTerrainUI(); if (state.open) terrain?.resize(); announceTerrain(); },
       onChange: () => syncTerrainUI(),
       onSelect: id => go(state.book, state.ch, id),
       onFail: () => {
@@ -162,6 +170,7 @@ async function ensureTerrain() {
   } finally {
     terrainStarting = false;
     syncTerrainUI();
+    announceTerrain();
   }
 }
 
@@ -768,6 +777,8 @@ async function loadChapter(token) {
   const frag = document.createDocumentFragment();
   for (const v of data.verses) frag.append(renderVerse(v));
   $('verses').append(frag);
+  // 실험 기능(web/lab)에 본문을 새로 그렸다고 알린다. 듣는 쪽이 없으면 아무 일도 없다.
+  document.dispatchEvent(new CustomEvent('antilego:chapter', { detail: { book, ch, ver: ver.id } }));
 }
 
 // 역본만 바뀌었을 때 — 장·해시·스크롤은 그대로 두고 본문만 다시 받는다.
@@ -849,6 +860,8 @@ async function apply() {
   }
   contextPanel.update();
   finishContextNavigation();
+  document.dispatchEvent(new CustomEvent('antilego:apply',
+    { detail: { book: state.book, ch: state.ch, sel: state.sel } }));
 }
 
 // --- 지도 조작 (휠·드래그·핀치·더블클릭) ---
@@ -2002,7 +2015,17 @@ async function boot() {
     setVersion, setVerMenu, verMenuOpen, curVer, verOf, staticVer, chapterPath,
     initVersions, renderVerMenu, renderVerAttr, reloadChapter,
     enMentions, enNamesOf, verseGate, fetchOnline, ESV_URL,
+    // 실험 기능(web/lab)이 쓰는 것
+    $, go, goReplace, getJSON, bust, DATA_BASE, ls, bookOf, ensureTerrain, navVerse,
+    contextPanel, readingTrail, navigateContext,
   };
+  // 실험 기능: ?lab=이름,이름 이 있을 때만 불러온다. 표시가 없으면 요청도 동작도 달라지지 않는다.
+  // 규약은 web/lab/README.md. 실험 기능이 실패해도 읽기는 그대로 동작해야 한다.
+  const labs = new URLSearchParams(location.search).get('lab');
+  if (labs) {
+    try { await (await import('./lab.js?v=__V__')).startLabs(labs, window.__antilego); }
+    catch (e) { console.warn('[lab] 실험 기능을 불러오지 못했습니다.', e); }
+  }
   await apply();
 }
 

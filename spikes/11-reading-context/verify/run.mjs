@@ -19,9 +19,21 @@ async function run(file, args = [], env = process.env) {
   } finally { clearTimeout(timer); }
 }
 for (const file of (await readdir(web)).filter(f => f.endsWith('.js'))) await run('--check', ['web/' + file]);
+// 실험 기능(web/lab)과 그 검사(spikes/*/verify/lab.*.mjs)는 목록 없이 찾아서 돌린다. 규약은 web/lab/README.md.
+const labDir = join(web, 'lab');
+for (const file of (await readdir(labDir).catch(() => [])).filter(f => f.endsWith('.js'))) await run('--check', ['web/lab/' + file]);
+const labChecks = async kind => {
+  const found = [];
+  for (const dir of (await readdir(join(root, 'spikes'))).sort()) {
+    const file = `spikes/${dir}/verify/lab.${kind}.mjs`;
+    try { await access(join(root, file)); found.push(file); } catch {}
+  }
+  return found;
+};
 for (const file of ['spikes/06-review-fixes/b-nav-test.mjs', 'spikes/09-a11y-esv/verify/map.mjs',
   'spikes/10-terrain/verify/unit.mjs', 'spikes/10-terrain/verify/context-unit.mjs',
   'spikes/11-reading-context/verify/unit.mjs']) await run(file);
+for (const file of await labChecks('unit')) await run(file);
 await run('spikes/11-reading-context/build.mjs', ['--check']);
 await run('ruby', ['spikes/09-a11y-esv/verify/ci.rb']);
 if (process.argv.includes('--unit')) process.exit(0);
@@ -68,10 +80,12 @@ try {
   const env = { ...process.env, CDP_PORT: String(port), WEB_ORIGIN: origin };
   if (process.argv.includes('--terrain')) {
     for (const suite of ['comparison', 'browser', 'context-browser']) await run(`spikes/10-terrain/verify/${suite}.mjs`, [], env);
+    for (const file of await labChecks('terrain')) await run(file, [], env);
   } else {
     await run('spikes/11-reading-context/verify/browser.mjs', [], env);
     await run('spikes/09-a11y-esv/verify/accessibility.mjs', [], env);
     await run('spikes/09-a11y-esv/verify/regression.mjs', [], env);
+    for (const file of await labChecks('browser')) await run(file, [], env);
   }
   console.log('\nAll pre-deploy checks passed.');
 } finally {
