@@ -8,25 +8,34 @@
 | 커밋 | 내용 |
 |---|---|
 | `[B1 구간 1]` | 성막 치수 데이터, 계산 모듈(`core.js`, `text.js`), 데이터 검사(`lab.unit.mjs`) |
-| `[B1 구간 2]` | 본문 진입점과 치수 패널(`model3d.js`, `view.js`, `model3d.css`), 브라우저 검사(`lab.browser.mjs`), 아직 쓰이지 않는 `gl.js` |
+| `[B1 구간 2]` | 본문 진입점과 치수 패널(`model3d.js`, `view.js`, `model3d.css`), 브라우저 검사(`lab.browser.mjs`). 구간 1·2는 LEAD가 main에 병합·배포함(793985e) |
+| `[B1 구간 3]` | 패널 안의 3D(무채색 모형, 사람 실루엣, 규빗 전환, 면 고르기, WebGL 없는 길), 본문 표시의 밑줄 제거 |
 
 main의 `d1f34b1`(공용 도우미 `annotate.js`)까지 한 번 병합했다(LEAD가 그때만 허락). 다시 `git merge` 하지 않는다.
 공유 파일은 하나도 고치지 않았다. 판단과 이유는 `RESULT.md`의 "판단과 그 이유"에 있다.
 
 ## 남은 일(순서대로)
 
-### 구간 3 — 패널 안의 3D 그리기
+### 지금 상태 (2026-12-24, 사용량 기준 Fable 주간 60%에 닿아 멈춤)
 
-`view.js`의 `shell.append(head, live, card, …)`에서 `head` 바로 아래에 무대(`.m3d-stage`)와 규빗 전환 줄을 넣는다.
-카드, 항목 목록, 치수 표, 가정은 그대로 둔다. 재료는 이미 있다.
+구간 3의 3D는 `view.js`에 들어 있다(무대 `.m3d-stage`, `draw()`, `place()`, `pickAt()`, 시점과 규빗 전환). 전체 검사 통과(데이터 검사 1450개, 브라우저 검사 51개).
 
-- `web/lab/model3d/gl.js`: `createRenderer(canvas, { onLost, onRestored })` → `null`(WebGL 없음) 또는
-  `{ lost, draw(clear, layers), read(), dispose() }`. 꼭짓점은 클립 공간의 실수 7개(x, y, z, r, g, b, a).
-  `layers`는 `{ data, depthTest, depthWrite, blend, offset }`의 배열이고 순서대로 그린다.
-- `web/lab/model3d/core.js`: `partsOf`, `leavesOf`, `allParts`, `boundsOf`, `dimBox`, `sceneItems`(따로 보는 항목 처리),
-  `PERSON_SHAPE`, `basis`, `project`, `rayAt`, `fitCamera`, `pick`, `CUBIT_CM`, `PERSON_CM`. 검사가 붙어 있다.
+눈으로 본 것은 궤를 고른 데스크톱 화면 한 장뿐이다(상자, 치수선과 라벨, 사람 실루엣, 널판 벽, 장의 점선이 제대로 보였다).
+**이어받으면 먼저 `shots/`의 네 장을 눈으로 본다**(`desktop-light-overview.png`, `desktop-dark-ark.png`, `mobile-light-ark.png`는 보지 못했다).
 
-정해 둔 설계(바꿔도 되지만 이유를 RESULT.md에 적는다):
+LEAD 의견(2026-12-24)으로 본문 안의 표시에서 밑줄을 뺐다: `.m3d-mark`는 옅은 바탕색(`--hl-soft`)만 쓴다. 검사에 확인 줄이 있다.
+
+### 구간 4 — 3D 다듬기
+
+- 두 손가락 확대와 이동이 없다(지금은 한 손가락으로 돌리기, 휠, +/− 단추, 방향키). Shift+드래그 이동도 없다.
+- 라벨: 전체 보기에서는 성막 안의 이름들이 겹쳐 대부분 숨는다(겹치면 숨기는 방식). "사람 170cm"가 치수 라벨에 가려 숨을 때가 있다.
+- `shape: "pole"`(골리앗의 키 막대)은 아직 그리지 않는다. `draw()`의 항목 순회에 더한다.
+- 검사에 없는 것: `prefers-reduced-motion`, 역본을 바꿨을 때(개역한글이 아니면 표시 없음), 모바일 폭에서 캔버스 조작.
+- 처음 여는 데 걸리는 시간을 재서 RESULT.md에 적는다(누른 때부터 첫 그림까지. `model3d.js`의 `openPanel`에서 시각을 넘기면 된다).
+- 진입 버튼 글(`index.json`의 `entry`: "성막의 치수와 배치")과 패널의 작은 제목("본문 치수")을 "모형"으로 바꿀지 정한다.
+- 아래 "정해 둔 설계" 가운데 구현하지 않은 것은 위의 항목들뿐이다. 나머지는 설계대로 들어 있다.
+
+정해 둔 설계(구현의 근거. 바꾸면 이유를 RESULT.md에 적는다):
 
 1. **평행 투영**. 시점은 `{ target, az, el, span }`. 기본 각은 `model.camera`(도 단위, 성막은 az 28, el 30).
    드래그로 돌리고(az −= dx·0.008, el += dy·0.006, el은 6°–90°), 휠·핀치로 확대, 두 손가락·Shift+드래그로 이동.
@@ -55,11 +64,7 @@ main의 `d1f34b1`(공용 도우미 `annotate.js`)까지 한 번 병합했다(LEA
 10. `createRenderer`가 `null`이면 무대 자리에 "이 기기에서는 3D를 그릴 수 없어 치수 표로 보여 드립니다"를 적고
     지금의 화면(카드와 치수 표)을 그대로 쓴다. 검사에서는 `HTMLCanvasElement.prototype.getContext`를 막아서 확인한다.
 
-끝나면 진입 버튼 글(`index.json`의 `entry`)을 "성막 모형"으로, 패널의 작은 제목("본문 치수")을 맞게 고친다.
-브라우저 검사에 더할 것: `renderer.read()`로 실제로 그려졌는지, 캔버스를 눌러 고르기(항목의 화면 좌표를 주는
-검사용 손잡이를 `window.__m3d`에 더한다), WebGL 없는 길, 열기 전에는 `gl.js`를 받지 않는지, 모바일 폭에서 캔버스 조작.
-
-### 구간 4 — 노아의 방주, 골리앗의 키
+### 구간 5 — 노아의 방주, 골리앗의 키
 
 같은 형식으로 `ark.json`(창 6:15, 상자 하나. 삼층과 창과 문은 치수가 없거나 모호해 그리지 않는다),
 `goliath.json`(삼상 17:4 "여섯 규빗 한 뼘" = 6.5규빗. `shape: "pole"`인 높이 막대 둘과 사람)을 더하고 `index.json`에 올린다.
@@ -69,16 +74,19 @@ main의 `d1f34b1`(공용 도우미 `annotate.js`)까지 한 번 병합했다(LEA
 둘 중 하나를 고르지 않는다. 사본 쪽 수치는 `dims[].variant: true`와 `source`로 적는다(`lab.unit.mjs`는 `variant`를 형상 대조에서 건너뛴다.
 근거 구절 대조도 건너뛰게 하고 `source`가 있는지 확인하는 검사를 더한다). 한 뼘은 반 규빗(`core.js`의 `SPANS_PER_CUBIT`).
 
-### 구간 5 — 마무리
+### 구간 6 — 마무리
 
 - 스크린샷: `M3D_SHOTS_DIR=spikes/15-scripture-3d/shots node spikes/11-reading-context/verify/run.mjs`
-  (라이트, 다크, 모바일 390px). 지금 있는 세 장은 3D가 들어가기 전의 모습이다.
+  (라이트, 다크, 모바일 390px). 검사용 Chrome은 시스템 설정에 따라 다크로 시작할 수 있어, 검사가 테마를 직접 정해 놓고 찍는다.
 - RESULT.md에 적을 것: 처음 여는 데 걸린 시간, 내려받는 용량(파일 크기와 gzip), 모바일 폭에서의 조작감,
   질문에 대한 답, 순호 님께 요청할 판정, "노션 반영 필요".
 - 메모만 남길 것: 솔로몬 성전(왕상 6–7)과 새 예루살렘(계 21:16)을 지금 형식이 감당하는지.
   WebXR·AR은 구현하지 않고 가능성만(직접 쓴 WebGL로는 어렵고, 필요해지면 Three.js를 들이는 것이 맞다).
 
 ## 주의할 점
+
+- 검사 스크립트를 Python 문자열로 고칠 때 역슬래시가 하나 줄어든다. 페이지에서 실행되는 선택자의 `\\"`가 `\"`로 바뀌어
+  SyntaxError로 검사가 통째로 죽은 적이 있다(요약 줄 없이 끝나면 이것을 의심한다).
 
 - `model3d.js`의 `onChapter`는 이미 표시가 붙은 장에는 다시 붙이지 않는다. 두 번 붙이면 제 표시와 겹쳐
   절 끝 표지가 잘못 생긴다.

@@ -56,6 +56,7 @@ try {
   check(requested(from, /data\/lab\/model3d\/index\.json/) && requested(from, /data\/lab\/model3d\/tabernacle\.json/), '모형 목록과 이 장의 데이터를 받음');
   check(!requested(from, /lab\/model3d\/(view|core|gl)\.js/), '패널의 코드는 열기 전에는 받지 않음');
   check(await marks(10) === '이 규빗 반|일 규빗 반|일 규빗 반', '출 25:10의 치수 표현 셋을 누를 수 있음');
+  check(await js('const cs = getComputedStyle(document.querySelector(".m3d-mark")); return cs.textDecorationLine === "none" && cs.color === getComputedStyle(document.querySelector(".verse")).color'), '본문 안의 표시에는 밑줄이 없고 글자색도 본문 그대로');
   check(await js('return [...document.querySelectorAll("#verses .verse")].map(p => p.textContent).join("\\n")') === plain, '표시를 붙여도 화면의 본문 글자는 그대로');
   check(await js(`const d = await (await fetch('/data/krv/books/Exod/25.json')).json(), m = await import('/lab/annotate.js');
     return d.verses.every(v => m.verseText(document.querySelector('.verse[data-v="' + v.v + '"]')).text === v.text);`), '절마다 개역한글 본문과 한 글자도 다르지 않음');
@@ -81,6 +82,31 @@ try {
   await js('document.documentElement.dataset.theme = "light"');
   await sleep(120);
   await shot('desktop-light-ark.png');
+
+  // 3-가) 3D: 실제로 그려지고, 캔버스를 눌러 항목을 고르고, 환산과 시점을 바꾼다.
+  check(requested(from, /lab\/model3d\/gl\.js/), '3D를 그리는 코드도 열 때 받음');
+  await until('__m3d.state.gl && __m3d.state.idle', '3D 준비');
+  const px = await js('return __m3d.pixels()');
+  check(!!px && px.drawn > 400, `무채색 모형이 그려짐 (${JSON.stringify(px)})`);
+  check(await js('return !!document.querySelector(".m3d-labels .m3d-l-dim")?.textContent.includes("2.5규빗")'), '고른 항목의 치수가 모형 위에 적힘');
+  await js('document.querySelector(".m3d-items .m3d-chip[aria-pressed=\\"true\\"]").click()');
+  await until('__m3d.state.sel === null && __m3d.state.idle', '전체 보기');
+  await shot('desktop-light-overview.png');
+  const at = await js('return __m3d.screenOf("altar")');
+  if (at) await press(at); else check(false, '번제단의 화면 좌표');
+  await name('번제단');
+  await until('__m3d.state.idle', '시점 이동 끝');
+  await js('document.querySelector(".m3d-scale [data-cm=\\"52\\"]").click()');
+  check(await js('return __m3d.state.cm === 52 && document.querySelector(".m3d-scale-note").textContent.includes("3.3규빗")'), '규빗 환산을 약 52cm로 바꿈');
+  await js('document.querySelector(".m3d-ctl [data-act=\\"top\\"]").click()');
+  await until('__m3d.state.top && __m3d.state.idle && Math.abs(__m3d.state.cam.el - Math.PI / 2) < 1e-6', '위에서 보기');
+  const az0 = await js('document.querySelector(".m3d-canvas").focus(); return __m3d.state.cam.az');
+  await key(c, 'ArrowLeft');
+  check(await js(`return __m3d.state.cam.az !== ${az0} && !__m3d.state.top`), '키보드로 모형을 돌림');
+  await js('document.querySelector(".m3d-ctl [data-act=\\"reset\\"]").click()');
+  await until('__m3d.state.idle', '처음 시점으로');
+  await click('.verse[data-v="10"] .m3d-mark', 0);
+  await name('증거궤');
 
   // 4) 근거 절로 가기: 제작 본문(출 37:1)으로 갔다가 지시 본문(출 25:10)으로 돌아온다.
   await click('.m3d-card .m3d-ref[data-ref="Exod.37.1"]');
@@ -211,6 +237,13 @@ try {
   await metrics(c, { width: 1280, height: 800, mobile: false });
   await c.send('Page.navigate', { url: ORIGIN + '/?map=simple&lab=model3d&m3d=tabernacle.altar#Exod.27' });
   await name('번제단');
+
+  // 14) WebGL이 없는 기기: 3D 대신 안내가 나오고 카드와 치수 표는 그대로다.
+  const off = await c.send('Page.addScriptToEvaluateOnNewDocument', { source: 'const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); };' });
+  await c.send('Page.navigate', { url: ORIGIN + '/?map=simple&lab=model3d&m3d=tabernacle.ark#Exod.25' });
+  await name('증거궤');
+  check(await js('return __m3d.state.gl === false && !!document.querySelector(".m3d-nogl") && !document.querySelector(".m3d-canvas") && document.querySelectorAll(".m3d-table tbody tr").length > 20 && document.querySelectorAll(".m3d-card .m3d-dim").length === 3'), 'WebGL이 없으면 안내와 치수 표');
+  try { await c.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: off?.identifier ?? off?.result?.identifier }); } catch { /* 세션이 끝나면 함께 사라진다 */ }
 
   const errors = c.events.filter(e => e.method === 'Runtime.exceptionThrown' || e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error');
   check(errors.length === 0, `JS 예외·console.error ${errors.length}건`);
