@@ -14,7 +14,8 @@ export function buildContext({ root, rawDir }) {
   const tix = indexTipnr(tipnr);
   const { koMap, suppressed, oneSyl } = applyOverrides(der.auto, der.overrides);
   const simPlaces = [...ob.values()].map(p => ({ id: p.id, verses: p.verses.map(v => v.osis), hasCoord: !!p.chosen }));
-  const sim = simulate(web.text.krv, simPlaces, koMap, oneSyl);
+  // 사전에 이형·제외·추가 절이 있으면 읽는다. 지금 사전에는 없으므로 결과가 같고, build-alt.patch 를 적용한 뒤에도 배포된 밑줄과 맞는다.
+  const sim = simulate(web.text.krv, simPlaces, koMap, oneSyl, { useAlt: true });
 
   // 재현 확인: 옮겨 온 규칙이 배포된 mentions 와 한 절도 다르지 않아야 한다.
   // (Spike 11 build.mjs 가 삿 15·16장의 두 오버라이드를 장 파일에 따로 반영했으므로 그 뒤의 web/data 와 맞춘다.)
@@ -54,7 +55,7 @@ export function buildContext({ root, rawDir }) {
 
   return { root, rawDir, web, der, ob, tipnr, tix, koMap, suppressed, oneSyl, sim, simPlaces, byVerse, info, verseKey,
     enNames, simEn, spanIndex: buildSpanIndex(web.text.krv), tipnrForms,
-    repro: { krv: { mentions: total, diffVerses }, ...reproEn }, MIN_CONF, VERSIONS };
+    repro: { krv: { mentions: total, diffVerses }, ...reproEn }, refs: compareRefs(web.placeRefs.versions, web.mentions), MIN_CONF, VERSIONS };
 }
 
 /** 다시 만든 밑줄과 배포된 밑줄의 차이. { mentions, diffVerses } */
@@ -66,6 +67,17 @@ export function compareMentions(simMentions, webMentions) {
     if (mine.map(m => m.join(',')).join(';') !== (webMentions[r] || []).map(m => `${m.s},${m.e},${m.p}`).join(';')) diffVerses++;
   }
   return { mentions, diffVerses };
+}
+
+/** 지명 색인(place-refs.json)과 배포된 밑줄의 차이를 역본별로 센다. { krv: { pairs, missing, extra } } */
+export function compareRefs(versions, mentions) {
+  const out = {};
+  for (const [ver, places] of Object.entries(versions)) {
+    const index = new Set(Object.entries(places).flatMap(([pid, refs]) => refs.map(r => `${pid} ${r.join('.')}`)));
+    const real = new Set(Object.entries(mentions[ver] || {}).flatMap(([osis, ms]) => ms.map(m => `${m.p} ${osis}`)));
+    out[ver] = { pairs: real.size, missing: [...real].filter(k => !index.has(k)).length, extra: [...index].filter(k => !real.has(k)).length };
+  }
+  return out;
 }
 
 /** 한글 절 표기: '창 14:3' */

@@ -7,7 +7,10 @@ import { fileURLToPath } from 'node:url';
 
 export function mergeDraft(overrides, candidates, { confidence = ['상', '중', '하'], withAsk = false, except = [], plain = false } = {}) {
   const out = { ...overrides }, used = [];
-  const chosen = candidates.filter(c => c.proposal.file?.endsWith('places.ko.overrides.json') && !(c.needs_decision && !withAsk) && confidence.includes(c.confidence) && !except.includes(c.id));
+  const pool = candidates.filter(c => c.proposal.file?.endsWith('places.ko.overrides.json') && !except.includes(c.id));
+  // 판정 전이라도 지금의 표기가 틀렸으면 그 밑줄은 뺀다(어느 쪽으로 정해도 틀렸다)
+  if (!withAsk) for (const c of pool) if (c.needs_decision && c.proposal.interim) { out[c.proposal.key] = c.proposal.interim; used.push(c.id); }
+  const chosen = pool.filter(c => !(c.needs_decision && !withAsk) && confidence.includes(c.confidence));
   for (const c of chosen) {
     if (!c.proposal.entry) continue;
     const { alt, skip, at, ...entry } = c.proposal.entry;

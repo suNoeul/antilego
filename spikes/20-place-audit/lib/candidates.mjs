@@ -1,6 +1,6 @@
 // 점검 결과를 후보 목록으로 묶는다. 읽기만 한다. 데이터 파일은 고치지 않는다.
 import { findAll } from './rules.mjs';
-import { buildEntries, trialOverrides, trial, diffByPlace, askSpecs, asOverride } from './review.mjs';
+import { buildEntries, trialOverrides, trial, diffByPlace, askSpecs, asOverride, applied, surfacing, wrongNow } from './review.mjs';
 import { namedCount, NAMED_MIN } from './detect.mjs';
 import { judgeCoord } from './coords.mjs';
 import { koRefOf } from './context.mjs';
@@ -89,7 +89,7 @@ export function buildCandidates(ctx, review) {
 
   // ── 1. 표기 항목: 오탐 · 경계 · 누락 ─────────────────────────────────────────
   for (const e of entries) {
-    if (!e.type || e.sub === '밀려남') continue;
+    if (!e.type || e.sub === '밀려남' || applied(e, ctx.der.overrides[e.pid])) continue;
     const ask = e.act === 'ask';
     const from = ask && e.verses ? T.krv.mentions : ctx.sim.mentions;                      // 절이 정해진 판정은 그 판정만의 변화를 센다
     const none = { removed: 0, added: 0, widened: 0 }, size = d => d.removed + d.added + d.widened;
@@ -117,8 +117,18 @@ export function buildCandidates(ctx, review) {
     push({ type: e.type, sub: e.sub, ...base(e.info), ko_new: ask ? (main ? main.ko : e.info.displayed ? e.info.ko : null) : spec.ko, alt: main?.alt || [], affected: size(d), change,
       ...(e.info.displayed ? {} : { english: { kjv: spansOf(F.kjv.mentions, e.pid).length, bsb: spansOf(F.bsb.mentions, e.pid).length } }),
       evidence: ev, verses: [...new Set([...fresh, ...gone].map(x => x[0]))].sort((x, y) => ctx.verseKey(x) - ctx.verseKey(y)),
-      proposal: { file: 'data/derived/places.ko.overrides.json', key: e.pid, entry: main ? draftOf(e, ev[0], reason, main) : null, ...(ask ? { rec: words(two.rec), other: two.other ? draftOf(e, ev[0], reason, two.other) : null, other_text: words(two.other) } : {}), replaces: Boolean(e.info.override) },
+      proposal: { file: 'data/derived/places.ko.overrides.json', key: e.pid, entry: main ? draftOf(e, ev[0], reason, main) : null, ...(ask ? { rec: words(two.rec), other: two.other ? draftOf(e, ev[0], reason, two.other) : null, other_text: words(two.other) } : {}),
+        ...(wrongNow(e) ? { interim: draftOf(e, ev[0], `판정과 상관없이 지금의 \`${e.info.ko}\`는 틀렸다`, { ko: null }) } : {}), replaces: Boolean(e.info.override) },
       confidence: e.conf, needs_decision: ask, reason, checked: e.human ? '사람' : '기계+확인' });
+  }
+
+  // 지금은 가려져 있지만 위의 항목을 반영하면 드러나는 틀린 표기
+  for (const { e, spans } of surfacing(ctx, entries, overrides)) {
+    const by = [...new Set(spans.flatMap(([o, s, t]) => (ctx.sim.mentions.get(o) || []).filter(m => m[0] < t && s < m[1]).map(m => en(m[2]))))];
+    const ev = evidenceList(ctx, e.pid, spans).map(x => ({ ...x, now: x.mark, mark: [] }));
+    const reason = `${e.why}. 지금은 ${by.join('·')}의 틀린 표기에 가려 보이지 않지만, 그것을 고치면 이 장소의 틀린 표기(\`${e.info.ko}\`)가 드러난다. 함께 빼야 한다`;
+    push({ type: '오탐', sub: '가려진 표기', ...base(e.info), ko_new: null, alt: [], affected: spans.length, change: { removed: 0, added: 0, widened: 0 }, evidence: ev, verses: [...new Set(spans.map(x => x[0]))],
+      proposal: { file: 'data/derived/places.ko.overrides.json', key: e.pid, entry: draftOf(e, ev[0], reason, { ko: null }), replaces: false }, confidence: e.conf, needs_decision: false, reason, checked: e.human ? '사람' : '기계+확인' });
   }
 
   // ── 2. 동명이지: 같은 자리를 다투다 밀린 짝 ──────────────────────────────────

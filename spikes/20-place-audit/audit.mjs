@@ -16,6 +16,7 @@ const rawDir = arg('--raw') || process.env.ANTILEGO_RAW || join(root, 'data/raw'
 
 const ctx = buildContext({ root, rawDir });
 for (const [ver, r] of Object.entries(ctx.repro)) if (r.diffVerses) throw new Error(`${ver}: 옮겨 온 규칙이 배포된 밑줄과 ${r.diffVerses}절 다르다. rules.mjs·english.mjs 를 빌드에 맞춘 뒤 다시 돌린다.`);
+for (const [ver, r] of Object.entries(ctx.refs)) if (r.missing || r.extra) throw new Error(`${ver}: place-refs.json 이 밑줄과 ${r.missing + r.extra}짝 다르다. spikes/11-reading-context/build.mjs 를 먼저 돌린다.`);
 const result = buildCandidates(ctx, loadReview(root));
 const summary = summarize(ctx, result);
 if (!process.argv.includes('--dry')) {
