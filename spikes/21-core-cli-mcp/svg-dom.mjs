@@ -74,7 +74,8 @@ export function toPlain(n) {
 // 웹은 지형 전체(동경 8–50°, 북위 24–43°)를 매번 그리고 화면 밖은 SVG 가 잘라낸다.
 // 파일로 내보내면 그 좌표가 전부 남아 한 장에 200–290 KB 가 된다. 그래서
 //   1) 화면(여백 포함) 밖을 잘라내고, 2) 좌표를 짧게 적는다(상대 좌표).
-// 화면에 보이는 그림은 달라지지 않는다. tolerance(px)를 주면 그보다 작은 굴곡도 덜어낸다(근사).
+// 화면에 보이는 그림은 달라지지 않는다. tolerance(px)를 주면 그보다 작은 굴곡도 덜어내고,
+// grid(px)를 주면 남은 점을 그 간격의 눈금에 맞춰 숫자를 짧게 만든다(둘 다 근사).
 // ---------------------------------------------------------------------------
 
 export const TRIM_MARGIN = 8;   // 화면 밖으로 이만큼은 남긴다. 선 굵기(≤1px)가 잘린 자리에 보이지 않게.
@@ -180,7 +181,7 @@ export function simplifyRing(pts, tol) {
 
 // 좌표는 1/100 px 정수로 다룬다. 웹의 좌표(1/10 px)는 그대로이고, 잘린 자리에 새로 생긴 점만
 // 1/100 px 까지 적는다(화면 안쪽 변의 기울기가 달라지지 않게).
-const toUnit = v => Math.round(v * 100);
+const snap = grid => { const step = Math.round(grid * 100); return v => Math.round(v * 100 / step) * step; };
 const unitText = n => {
   const a = Math.abs(n), i = Math.trunc(a / 100), f = a % 100;
   const frac = f === 0 ? '' : '.' + (f % 10 === 0 ? String(f / 10) : String(f).padStart(2, '0'));
@@ -209,7 +210,8 @@ function encodeSub(units, closed) {
 
 // 경로 하나를 다듬는다. { W, H } 를 주지 않으면(clip=false) 자르지 않고 짧게만 적는다.
 // 돌려주는 값은 새 d. 남는 것이 없으면 ''. 읽을 수 없는 경로는 null (그대로 두라는 뜻).
-export function trimPath(d, { W, H, filled, clip = true, tolerance = 0, margin = TRIM_MARGIN } = {}) {
+export function trimPath(d, { W, H, filled, clip = true, tolerance = 0, grid = .01, margin = TRIM_MARGIN } = {}) {
+  const toUnit = snap(grid);
   const subs = parsePath(d);
   if (!subs) return null;
   const x0 = -margin, y0 = -margin, x1 = W + margin, y1 = H + margin;
@@ -242,13 +244,13 @@ export function trimPath(d, { W, H, filled, clip = true, tolerance = 0, margin =
 
 // 맨 바깥 요소 아래의 경로를 모두 다듬는다. 점선(시대 영역)은 자르면 점선의 시작 자리가
 // 달라지므로 자르지도 덜어내지도 않고 짧게만 적는다. 다듬은 경로 수와 지운 경로 수를 돌려준다.
-export function trimPaths(root, W, H, { tolerance = 0, margin = TRIM_MARGIN } = {}) {
+export function trimPaths(root, W, H, { tolerance = 0, grid = .01, margin = TRIM_MARGIN } = {}) {
   const stat = { paths: 0, removed: 0, before: 0, after: 0 };
   root.children = root.children.filter(c => {
     if (c.tag !== 'path' || !c.attrs.has('d')) return true;
     const d = c.attrs.get('d'), dashed = c.attrs.has('stroke-dasharray');
     const next = trimPath(d, { W, H, margin, filled: c.attrs.get('fill') !== 'none',
-      clip: !dashed, tolerance: dashed ? 0 : tolerance });
+      clip: !dashed, tolerance: dashed ? 0 : tolerance, grid });
     if (next == null) return true;
     stat.paths++; stat.before += d.length; stat.after += next.length;
     if (!next) { stat.removed++; return false; }

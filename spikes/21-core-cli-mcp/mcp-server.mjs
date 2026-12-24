@@ -50,8 +50,9 @@ function tools(saveDir) {
     annotations: saveDir ? { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } : reads,
     run({ passage, ...options }) {
       const map = core.render(passage, { ...options, ...(saveDir ? {} : { maxChars: INLINE_CHARS }) });
+      const total = core.listPlaces(map.passage, { version: map.version }).places.length, drawn = map.places.length;
       const about = [`${map.title} 지도 (${map.version_name}, ${map.theme}, ${map.width}×${map.height})`,
-        `지명 ${map.places.length}곳: ${map.places.map(p => p.ko).join(', ')}`, ...map.notes,
+        `${drawn === total ? `이 장의 지명 ${total}곳을 모두 그렸습니다` : `이 장의 지명 ${total}곳 가운데 ${drawn}곳을 그렸습니다`}: ${map.places.map(p => p.ko).join(', ')}`, ...map.notes,
         '출처는 그림 아래의 줄과 <metadata> 에 들어 있습니다. 그림의 일부만 쓸 때도 출처를 함께 적어 주세요.'];
       if (!saveDir) return [{ type: 'text', text: about.join('\n') }, { type: 'text', text: map.svg }];
       const file = save(saveDir, [map.passage, map.version, map.place, map.theme, `${map.width}x${map.height}`, options.regions && 'regions'].filter(Boolean).join('-'), map.svg);
@@ -73,9 +74,10 @@ function tools(saveDir) {
           count: { type: 'integer', description: '이 장에 나오는 횟수' }, verses: { type: 'array', items: { type: 'integer' }, description: '나오는 절' },
           unsettled: { type: 'string', description: '출처가 위치를 모르거나 지명이 아닐 수 있다고 본 까닭. 이때 좌표는 null 이고 지도에 그리지 않습니다.' },
         }, required: ['id', 'ko', 'en', 'lat', 'lon', 'count', 'verses'] } },
+        notes: { type: 'array', items: { type: 'string' }, description: '좌표를 쓸 때 조심할 점. 답에 함께 밝혀 주세요.' },
         attribution: { type: 'array', items: { type: 'string' }, description: '좌표와 이름을 옮겨 쓸 때 함께 적을 출처' },
       },
-      required: ['passage', 'title', 'version', 'version_name', 'places', 'attribution'],
+      required: ['passage', 'title', 'version', 'version_name', 'places', 'notes', 'attribution'],
     },
     annotations: reads,
     run({ passage, ...options }) { return { structured: core.listPlaces(passage, options) }; },
