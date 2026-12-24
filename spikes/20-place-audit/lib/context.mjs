@@ -1,8 +1,10 @@
 // 점검에 쓰는 모든 것을 한 번에 읽어 묶는다. 읽기만 한다.
 import { loadWeb, loadDerived, loadOpenBible, loadTipnr, VERSIONS } from './sources.mjs';
 import { applyOverrides, simulate, MIN_CONF } from './rules.mjs';
-import { indexTipnr, linkTipnr, placeForms } from './names.mjs';
+import { indexTipnr, linkTipnr, placeForms, tipnrForms } from './names.mjs';
 import { expectedGenerics } from './search.mjs';
+import { commonWords, englishNames, simulateEn, prepareTipnrForEnglish } from './english.mjs';
+import { buildSpanIndex } from './detect.mjs';
 
 export function buildContext({ root, rawDir }) {
   const web = loadWeb(root);
@@ -16,14 +18,7 @@ export function buildContext({ root, rawDir }) {
 
   // 재현 확인: 옮겨 온 규칙이 배포된 mentions 와 한 절도 다르지 않아야 한다.
   // (Spike 11 build.mjs 가 삿 15·16장의 두 오버라이드를 장 파일에 따로 반영했으므로 그 뒤의 web/data 와 맞춘다.)
-  let diffVerses = 0, total = 0;
-  const refs = new Set([...sim.mentions.keys(), ...Object.keys(web.mentions.krv)]);
-  for (const r of refs) {
-    const a = (sim.mentions.get(r) || []).map(m => m.join(',')).join(';');
-    const b = (web.mentions.krv[r] || []).map(m => `${m.s},${m.e},${m.p}`).join(';');
-    total += (sim.mentions.get(r) || []).length;
-    if (a !== b) diffVerses++;
-  }
+  const { mentions: total, diffVerses } = compareMentions(sim.mentions, web.mentions.krv);
 
   const byVerse = new Map();       // osis → [pid] (OpenBible 절 목록)
   const info = new Map();          // pid → 장소 정보
@@ -46,8 +41,31 @@ export function buildContext({ root, rawDir }) {
     const [b, c, v] = osis.split('.');
     return (web.bookOrder[b] ?? 99) * 1e6 + Number(c) * 1e3 + Number(v);
   };
+
+  // 영문 역본도 같은 방식으로 재현한다. 이름 색인은 places.json 에 없는 장소까지 만들어 둔다(빠진 원인을 가르는 데 쓴다).
+  prepareTipnrForEnglish(tipnr, tix);
+  const common = commonWords([web.text.kjv, web.text.bsb]);
+  const enNames = new Map([...ob.values()].map(p => [p.id, englishNames(p, tix, der.altEn, common)]));
+  const simEn = {}, reproEn = {};
+  for (const ver of ['kjv', 'bsb']) {
+    simEn[ver] = simulateEn(web.text[ver], Object.keys(web.places), ob, enNames);
+    reproEn[ver] = compareMentions(simEn[ver].mentions, web.mentions[ver]);
+  }
+
   return { root, rawDir, web, der, ob, tipnr, tix, koMap, suppressed, oneSyl, sim, simPlaces, byVerse, info, verseKey,
-    repro: { mentions: total, diffVerses }, MIN_CONF, VERSIONS };
+    enNames, simEn, spanIndex: buildSpanIndex(web.text.krv), tipnrForms,
+    repro: { krv: { mentions: total, diffVerses }, ...reproEn }, MIN_CONF, VERSIONS };
+}
+
+/** 다시 만든 밑줄과 배포된 밑줄의 차이. { mentions, diffVerses } */
+export function compareMentions(simMentions, webMentions) {
+  let mentions = 0, diffVerses = 0;
+  for (const r of new Set([...simMentions.keys(), ...Object.keys(webMentions)])) {
+    const mine = simMentions.get(r) || [];
+    mentions += mine.length;
+    if (mine.map(m => m.join(',')).join(';') !== (webMentions[r] || []).map(m => `${m.s},${m.e},${m.p}`).join(';')) diffVerses++;
+  }
+  return { mentions, diffVerses };
 }
 
 /** 한글 절 표기: '창 14:3' */

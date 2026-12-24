@@ -175,10 +175,11 @@ export function nameSim(ko, forms, { allowPieces = false, noOrig = false } = {})
  */
 export function josaContaminated(ko, forms) {
   const full = rawSim(ko, forms);
+  const gain = Math.min(0.03, 0.3 / koUnits(ko, true).length);     // 긴 이름은 조사 하나의 몫이 작다(라마다임소빔에)
   let best = null;
   for (const stem of josaStems(ko)) {
     const s = rawSim(stem, forms);
-    if (s.sim >= 0.8 && s.sim >= full.sim + 0.03 && (!best || s.sim > best.sim || (s.sim === best.sim && stem.length > best.stem.length))) {
+    if (s.sim >= 0.8 && s.sim >= full.sim + gain && (!best || s.sim > best.sim || (s.sim === best.sim && stem.length > best.stem.length))) {
       best = { stem, sim: s.sim, ref: s.ref, josa: ko.slice(stem.length), full: full.sim };
     }
   }
