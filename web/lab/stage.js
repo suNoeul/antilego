@@ -3,9 +3,11 @@
 // 패널의 MapLibre 지도(#terrain-map)를 그대로 옮겨 쓰므로 두 번째 GPU 컨텍스트나 타일 캐시를 만들지 않는다.
 // 지형을 쓸 수 없으면(?map=simple, 지형 실패) 여는 버튼을 조용히 숨긴다.
 const TILT = 60;        // 무대를 열 때의 기울기
+const WIDE_TILT = 45;   // 지중해 전체 같은 광역 장면의 기울기. 60°로 눕히면 화면 위쪽 3분의 1이 자료 범위 밖이 된다.
+const WIDE_ZOOM = 5.5;  // 이보다 작은 배율이면 광역 장면으로 본다
 const MAX_TILT = 78;    // 무대에서만 허용하는 최대 기울기(패널은 55°). 더 눕히면 땅보다 하늘이 많아진다.
 const NOTE = '현대 지형 참고 · 고대 지형 복원 아님';
-const PANEL_LOOK = { exaggeration: 1, relief: 'calm', tint: false, sky: false };   // 패널 지도의 보기. 무대를 닫을 때 이 값으로 되돌린다.
+const PANEL_LOOK = { exaggeration: 1, relief: 'calm', tint: false, sky: false, mask: false };   // 패널 지도의 보기. 무대를 닫을 때 이 값으로 되돌린다.
 // 범례의 눈금(높이 m, 막대 위의 위치 %). 낮은 땅이 잘 보이도록 구간마다 같은 폭을 준다.
 const AXIS = [[-400, 0], [0, 25], [500, 50], [1000, 75], [2000, 100]];
 const axisAt = m => {
@@ -40,9 +42,12 @@ export async function init(app, lab) {
     </header>
     <div id="stage-map" class="stage-map">
       <div id="stage-legend" class="stage-legend" hidden>
-        <span class="stage-legend-bar" aria-hidden="true"></span>
-        <span class="stage-legend-n" aria-hidden="true">${AXIS.map(([m], i) => `<i>${String(m).replace('-', '−')}${i === AXIS.length - 1 ? 'm' : ''}</i>`).join('')}</span>
-        <span class="stage-legend-low">고도 색 · 회녹색은 해수면보다 낮은 땅</span>
+        <div id="stage-legend-tint" class="stage-legend-tint" hidden>
+          <span class="stage-legend-bar" aria-hidden="true"></span>
+          <span class="stage-legend-n" aria-hidden="true">${AXIS.map(([m], i) => `<i>${String(m).replace('-', '−')}${i === AXIS.length - 1 ? 'm' : ''}</i>`).join('')}</span>
+          <span>고도 색 · 회녹색은 해수면보다 낮은 땅</span>
+        </div>
+        <p id="stage-legend-out" class="stage-legend-out" hidden><i aria-hidden="true"></i>자료 범위 밖 · 땅과 바다를 그리지 않음</p>
       </div>
     </div>
     <footer class="stage-foot">
@@ -70,7 +75,7 @@ export async function init(app, lab) {
   let saved = null;      // 열 때 기억한 읽던 자리. null이면 닫힌 상태다.
   let selfNav = false;   // 무대가 스스로 바꾼 선택인지
   // 무대의 보기. 다시 열어도 고른 값을 유지한다(새로 고치면 처음 값).
-  const choice = { exaggeration: 2, relief: 'bold', tint: true, sky: true };
+  const choice = { exaggeration: 2, relief: 'bold', tint: true, sky: true, mask: true };
   const isOpen = () => !!saved;
   const live = () => (saved && app.terrain === saved.terrain && app.terrainActive() ? saved.terrain : null);
 
@@ -87,17 +92,22 @@ export async function init(app, lab) {
     for (const b of dialog.querySelectorAll('[data-x]')) b.setAttribute('aria-pressed', String(Number(b.dataset.x) === x));
     const tint = !!t.look?.tint;
     part('stage-tint').setAttribute('aria-pressed', String(tint));
-    part('stage-legend').hidden = !tint;
+    // 자료 범위 밖(중립색으로 가린 곳)이 화면에 들어왔을 때만 무엇인지 밝힌다.
+    const out = !!t.look?.mask && !!t.seesOutside?.();
+    part('stage-legend-tint').hidden = !tint;
+    part('stage-legend-out').hidden = !out;
+    part('stage-legend').hidden = !tint && !out;
     if (tint) part('stage-legend').querySelector('.stage-legend-bar').style.background = 'linear-gradient(to right, '
       + t.tintStops().filter(([m, color]) => color[0] === '#' && m <= 2200).map(([m, color]) => `${color} ${axisAt(m).toFixed(1)}%`).join(', ') + ')';
   }
 
+  const tiltOf = map => (map.getZoom() < WIDE_ZOOM ? WIDE_TILT : TILT);
   // 장면 범위를 큰 화면에 다시 맞춘 뒤 기울인다. 움직임 줄이기 설정이면 바로 옮긴다.
   function frame(animate = true) {
     const t = live();
     if (!t) return;
     t.fit(false);
-    t.map.easeTo({ pitch: TILT, bearing: 0, duration: animate && !reducedMotion() ? 500 : 0 });
+    t.map.easeTo({ pitch: tiltOf(t.map), bearing: 0, duration: animate && !reducedMotion() ? 500 : 0 });
   }
 
   // 선택을 바꾸되 방문 기록에 칸을 만들지 않는다. 닫을 때 되돌리기 위해서다.
@@ -161,7 +171,7 @@ export async function init(app, lab) {
     const t = live();
     if (t) t.map.easeTo({ ...change(t.map), duration: reducedMotion() ? 0 : 350 });
   };
-  part('stage-tilt').addEventListener('click', () => ease(map => ({ pitch: map.getPitch() > 5 ? 0 : TILT })));
+  part('stage-tilt').addEventListener('click', () => ease(map => ({ pitch: map.getPitch() > 5 ? 0 : tiltOf(map) })));
   part('stage-left').addEventListener('click', () => ease(map => ({ bearing: map.getBearing() - 30 })));
   part('stage-right').addEventListener('click', () => ease(map => ({ bearing: map.getBearing() + 30 })));
   part('stage-in').addEventListener('click', () => live()?.zoom(.7));

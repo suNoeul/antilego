@@ -1,10 +1,10 @@
 // 지도 무대(?lab=stage) 브라우저 검사. 외부망 없이 돈다.
 // 무대 열기와 닫기, 읽던 자리 복귀, 키보드, 모바일 폭, 지형을 못 쓸 때 조용히 숨는지를 본다.
-import { connect, evalJs, sleep, clickSel, metrics, key, ORIGIN } from './stage-driver.mjs';
+import { connect, evalJs, sleep, clickSel, metrics, key, ORIGIN, colorsAt, nearColor, settle as settleMap } from './stage-driver.mjs';
 const c = await connect(), failures = []; let count = 0;
 const js = code => evalJs(c, code);
 const check = (value, label) => { count++; console.log(`${value ? 'PASS' : 'FAIL'} | ${label}`); if (!value) failures.push(label); };
-const until = async (expr, tries = 150) => {
+const until = async (expr, tries = 300) => {
   for (let i = 0; i < tries; i++) { if (await js(`return !!(${expr})`)) return true; await sleep(70); }
   return false;
 };
@@ -13,9 +13,7 @@ const goto = async (path, chapter) => {
   await c.send('Page.navigate', { url: ORIGIN + path });
   if (!await until(`window.__antilego?.state.data?.chapter === ${chapter}`)) throw new Error('Timeout: ' + path);
 };
-// 지도가 멈추고 다 그려질 때까지 기다린다.
-const settle = () => js(`const m = __antilego.terrain?.map; if (!m) return; await new Promise(done => {
-  const timer = setTimeout(done, 4000); m.once('idle', () => { clearTimeout(timer); done(); }); m.triggerRepaint(); });`);
+const settle = async () => { const ok = await settleMap(c); if (!ok) console.log('WARN | 30초가 지나도 지도가 다 그려지지 않음'); return ok; };
 const view = () => js(`const m = __antilego.terrain.map, p = m.getCenter();
   return { cam: [p.lng, p.lat, m.getZoom(), m.getPitch(), m.getBearing()], y: scrollY, panelY: document.getElementById('panel').scrollTop,
     hash: location.hash, sel: __antilego.state.sel || null, len: history.length }`);
@@ -31,7 +29,7 @@ try {
   await metrics(c, { width: 1280, height: 640 });
   await goto('/#Judg.13', 13);
   await js('__antilego.setPanel(true)');
-  const webgl = await until('__antilego.terrainActive()', 220);
+  const webgl = await until('__antilego.terrainActive()');
   check(await js('return !document.getElementById("stage-open") && !document.getElementById("stage") && !window.__antilegoStage'),
     '표시가 없으면 무대 버튼·무대가 없음');
   check(!c.events.some(e => e.method === 'Network.requestWillBeSent' && /\/lab(\.js|\/)/.test(e.params.request.url)),
@@ -48,7 +46,7 @@ try {
     // 2) 열기와 닫기, 읽던 자리 복귀(데스크톱).
     await goto('/?lab=stage#Judg.13', 13);
     await js('__antilego.setPanel(true)');
-    check(await until('__antilego.terrainActive()', 220), '지형 지도 준비(가짜 타일)');
+    check(await until('__antilego.terrainActive()'), '지형 지도 준비(가짜 타일)');
     check(await js('const b = document.getElementById("stage-open"); return !!b && getComputedStyle(b).display !== "none" && b.closest(".zoom-ctl") && b.getAttribute("aria-haspopup") === "dialog"'),
       '패널 지도에 크게 보기 버튼');
     await js('document.querySelector("#verses .place").click()');
@@ -56,7 +54,7 @@ try {
     await settle();
     await js('window.scrollTo(0, 180); __antilego.terrain.map.jumpTo({ center: [35.01, 31.79], zoom: 10.3, pitch: 30, bearing: 20 })');
     await settle();
-    const before = await view();
+    const before = await view(), order = () => js('return __antilego.terrain.map.getLayersOrder().join()'), panelOrder = await order();
     check(before.y > 0 && before.sel, `읽던 자리 준비: 스크롤 ${before.y}px, 선택 ${before.sel}`);
     await clickSel(c, '#stage-open');
     await settle();
@@ -77,6 +75,8 @@ try {
     await clickSel(c, '#stage-tilt'); await settle();
     check(await js('const m = __antilego.terrain.map; return Math.abs(m.getBearing()) < .01 && m.getPitch() < .01 && document.getElementById("stage-tilt").getAttribute("aria-pressed") === "false"'), '왼쪽으로 돌리기, 기울이기 끔(위에서 보기)');
     await clickSel(c, '#stage-tilt'); await settle();
+    check(await js('const m = __antilego.terrain.map; return !!m.getLayer("outside") && !__antilego.terrain.seesOutside() && document.getElementById("stage-legend-out").hidden'),
+      '좁은 장면에서는 자료 범위 밖 안내를 띄우지 않음');
     // 높이 과장: 2배로 시작하고 화면에 밝힌다. 닫으면 패널 지도는 1배로 돌아간다.
     check(s.note.includes('높이 2배 과장') && await js('return __antilego.terrain.look.exaggeration === 2 && __antilego.terrain.map.getTerrain().exaggeration === 2'),
       '무대는 높이 2배로 시작하고 "높이 2배 과장"을 밝힘');
@@ -119,6 +119,8 @@ try {
     check(!look.tint && !look.source && look.shade === .4 && await js('return __antilego.terrain.look.relief === "calm" && __antilego.terrain.look.tint === false'),
       '닫으면 패널 지도의 음영과 색이 예전 그대로');
     check(await js('const m = __antilego.terrain.map; return m.getMaxPitch() === 55 && !m.getSky() && __antilego.terrain.look.sky === false'), '닫으면 최대 기울기 55°, 하늘 없음');
+    check(await order() === panelOrder && await js('const m = __antilego.terrain.map; return ["tint", "caspian", "outside"].every(id => !m.getSource(id)) && __antilego.terrain.look.mask === false'),
+      '닫으면 패널 지도의 레이어 순서가 열기 전과 같고 무대의 소스가 남지 않음');
     const after = await view();
     check(same(before, after), `읽던 자리 복귀: 스크롤·선택·지도 시점·방문 기록 (${JSON.stringify(after.cam.map(v => +v.toFixed(4)))}, y=${after.y})`);
     if (!same(before, after)) console.log(JSON.stringify({ before, after }));
@@ -159,17 +161,40 @@ try {
 
     // 6) 무대가 열린 동안 장이 바뀌면 되돌리지 않고 닫는다.
     await goto('/?lab=stage#Judg.13', 13);
-    await js('__antilego.setPanel(true)'); await until('__antilego.terrainActive()', 220);
+    await js('__antilego.setPanel(true)'); await until('__antilego.terrainActive()');
     await js('__antilegoStage.open()'); await settle();
     await js('location.hash = "#Judg.14"');
     await until('__antilego.state.data?.chapter === 14 && !document.getElementById("stage").open');
     s = await stage();
     check(!s.open && s.home && await js('return location.hash === "#Judg.14" && __antilego.terrain.map.getPitch() === 0'), '장이 바뀌면 무대를 닫고 새 장의 지도로');
 
-    // 7) 모바일 폭.
+    // 7) 광역 장면(사도행전 27장): 자료 범위 밖을 중립색으로 가리고 무엇인지 밝힌다.
+    const wide = async theme => {
+      await goto('/?lab=stage#Acts.27', 27);
+      // 처음 테마는 운영체제 설정을 따르므로 지형을 만들기 전에 정해 둔다.
+      await js(`if (document.documentElement.dataset.theme !== '${theme}') document.getElementById('btn-theme').click()`);
+      await js('__antilego.setPanel(true)'); await until('__antilego.terrainActive()'); await settle();
+    };
+    await wide('light');
+    check(await js('return !__antilego.terrain.map.getLayer("outside")'), '패널 지도는 범위 밖을 가리지 않음(예전 그대로)');
+    await js('__antilegoStage.open()'); await settle();
+    check(await js('return Math.abs(__antilego.terrain.map.getPitch() - 45) < .01'), '광역 장면은 45°로 시작');
+    check((await order()).endsWith('rivers,outside,outside-edge') && await js('const e = document.getElementById("stage-legend-out"); return __antilego.terrain.seesOutside() && !e.hidden && e.textContent.includes("자료 범위 밖") && __antilego.terrain.map.loaded()'),
+      '범위 밖이 보이면 가리고 범례에 밝힘');
+    let [beyond, caspian, inside] = await colorsAt(c, [[24, 46.5], [49.3, 42], [32, 39]]);
+    check(nearColor(beyond, [228, 224, 215]) && !nearColor(inside, beyond), `범위 밖은 중립색, 범위 안은 그대로 (${beyond} / ${inside})`);
+    check(nearColor(caspian, [207, 227, 230]), `카스피해는 바다색 (${caspian})`);
+    await clickSel(c, '#stage-tint');
+    check(await js('return document.getElementById("stage-legend-tint").hidden && !document.getElementById("stage-legend-out").hidden && !document.getElementById("stage-legend").hidden'), '고도 색을 꺼도 범위 밖 안내는 남음');
+    await wide('dark');
+    await js('__antilegoStage.open()'); await settle();
+    [beyond, caspian] = await colorsAt(c, [[24, 46.5], [49.3, 42]]);
+    check(nearColor(beyond, [21, 19, 17]) && nearColor(caspian, [29, 42, 48]), `다크 테마에서도 같은 구분 (${beyond} / ${caspian})`);
+
+    // 8) 모바일 폭.
     await metrics(c, { width: 390, height: 844, mobile: true });
     await goto('/?lab=stage#Judg.13', 13);
-    await js('__antilego.setPanel(true)'); await until('__antilego.terrainActive()', 220); await settle();
+    await js('__antilego.setPanel(true)'); await until('__antilego.terrainActive()'); await settle();
     await js('window.scrollTo(0, 120)');
     const mobile = await view();
     await clickSel(c, '#stage-open'); await settle();
@@ -184,7 +209,7 @@ try {
     check(!s.open && s.home && same(mobile, await view()), '모바일에서 닫으면 읽던 자리 복귀');
     await metrics(c, { width: 1280, height: 640 });
 
-    // 8) 간단 지도 모드에서는 버튼을 숨긴다.
+    // 9) 간단 지도 모드에서는 버튼을 숨긴다.
     await goto('/?map=simple&lab=stage#Judg.13', 13);
     await js('__antilego.setPanel(true)'); await sleep(300);
     check(await js('const b = document.getElementById("stage-open"); return !!b && getComputedStyle(b).display === "none" && __antilegoStage.open() === false && !document.getElementById("stage").open'),

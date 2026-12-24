@@ -1,5 +1,6 @@
 // 지도 무대(?lab=stage): 실제 지형 타일이 필요한 검사. `run.mjs --terrain`일 때만 돈다(인터넷 필요).
 import * as base from '../../08-versions/verify/cdp.mjs';
+import { colorsAt, nearColor, settle as settleMap } from './stage-driver.mjs';
 const { evalJs, sleep, clickSel, metrics } = base;
 const ORIGIN = process.env.WEB_ORIGIN || 'http://127.0.0.1:8765';
 const c = await base.connect(Number(process.env.CDP_PORT || 9222)), failures = []; let count = 0;
@@ -9,8 +10,8 @@ const until = async (expr, tries = 300) => {
   for (let i = 0; i < tries; i++) { if (await js(`return !!(${expr})`)) return true; await sleep(100); }
   return false;
 };
-const settle = () => js(`const m = __antilego.terrain?.map; if (!m) return; await new Promise(done => {
-  const timer = setTimeout(done, 10000); m.once('idle', () => { clearTimeout(timer); done(); }); m.triggerRepaint(); });`);
+// 실제 타일을 받는 시간까지 넉넉히 기다린다.
+const settle = async () => { const ok = await settleMap(c, 60000); if (!ok) console.log('WARN | 60초가 지나도 지도가 다 그려지지 않음'); return ok; };
 const demRequests = () => c.events.filter(e => e.method === 'Network.requestWillBeSent' && e.params.request.url.includes('tiles.mapterhorn.com')).length;
 const JERUSALEM = '[35.2345, 31.7767]';
 const height = () => js(`return __antilego.terrain.map.queryTerrainElevation(${JERUSALEM})`);
@@ -68,6 +69,20 @@ try {
   check(await js('const m = __antilego.terrain.map; return !m.getLayer("tint") && !m.getSource("tint") && m.getPaintProperty("relief", "hillshade-exaggeration") === .4'),
     '닫으면 패널 지도의 음영과 색이 예전 그대로');
   check(await js('const m = __antilego.terrain.map; return m.getMaxPitch() === 55 && !m.getSky()'), '닫으면 최대 기울기 55°, 하늘 없음');
+
+  // 광역 장면(실제 타일): 범위 밖은 중립색, 지중해와 카스피해는 바다색, 해수면 아래의 땅은 회녹색으로 갈린다.
+  await c.send('Page.navigate', { url: 'about:blank' }); await sleep(100);
+  await c.send('Page.navigate', { url: ORIGIN + '/?lab=stage#Acts.27' });
+  await until('window.__antilego?.state.data?.chapter === 27');
+  await js('if (document.documentElement.dataset.theme !== "light") document.getElementById("btn-theme").click()'); // 처음 테마는 운영체제 설정을 따르므로 정해 둔다
+  await js('__antilego.setPanel(true)'); await until('__antilego.terrainActive()'); await settle();
+  await js('__antilegoStage.open()'); await settle(); await sleep(300);
+  const [north, northwest, medi, caspian, qattara] = await colorsAt(c, [[24, 46.5], [9, 45.5], [19, 35], [49.3, 42], [27.3, 29.8]]);
+  const SEA = [207, 227, 230], OUT = [228, 224, 215];
+  check(nearColor(north, OUT) && nearColor(northwest, OUT), `범위 밖(발칸 북부·알프스)은 바다도 땅도 아닌 중립색 (${north} / ${northwest})`);
+  check(nearColor(medi, SEA) && nearColor(caspian, SEA), `지중해와 카스피해는 바다색 (${medi} / ${caspian})`);
+  check(!nearColor(qattara, SEA, 20) && qattara[1] >= qattara[0] && qattara[1] > qattara[2], `해수면 아래의 땅(카타라 저지)은 회녹색 (${qattara})`);
+  await js('__antilegoStage.close()'); await settle();
   const errors = c.events.filter(e => e.method === 'Runtime.exceptionThrown' || e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error');
   check(errors.length === 0, `JS 예외·console.error ${errors.length}건`);
   if (errors.length) console.log(JSON.stringify(errors).slice(0, 2000));

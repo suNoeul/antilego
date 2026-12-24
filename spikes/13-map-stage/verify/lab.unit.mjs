@@ -1,6 +1,7 @@
 // 지도 무대: 브라우저 없이 도는 검사. terrain.js의 '보기' 선택 사항이 기본 동작을 바꾸지 않는지 본다.
 import assert from 'node:assert/strict';
-import { terrainStyle, DEFAULT_LOOK, lookOf, MAX_PITCH, TINT_STOPS } from '../../../web/terrain.js';
+import { readFileSync } from 'node:fs';
+import { terrainStyle, DEFAULT_LOOK, lookOf, MAX_PITCH, TINT_STOPS, TERRAIN_BOUNDS, caspianSea } from '../../../web/terrain.js';
 let count = 0;
 const check = (v, message) => { assert.ok(v, message); count++; };
 const colors = { sea: '#cfe3e6', land: '#f6f1e7', coast: '#a08461', river: '#7fa7c9', shadow: '#777c60',
@@ -46,4 +47,29 @@ const sky = terrainStyle(layers, colors, [], { sky: true }).sky, nightSky = terr
 check(/^#[0-9a-f]{6}$/.test(sky['sky-color']) && /^#[0-9a-f]{6}$/.test(sky['fog-color']) && sky['atmosphere-blend'] === 0, '하늘은 하늘색·안개색을 정하고 대기 효과는 끔');
 check(sky['sky-color'] !== nightSky['sky-color'] && sky['fog-ground-blend'] === nightSky['fog-ground-blend'], '다크 테마는 어두운 하늘');
 check(JSON.stringify({ ...terrainStyle(layers, colors, [], { sky: true }), sky: undefined }) === JSON.stringify({ ...plain, sky: undefined }), '하늘은 다른 스타일을 바꾸지 않음');
+// 자료 범위 밖 가리기: 무대에서만 켜고, 기본 레이어의 맨 위에 채움과 경계선 둘만 더한다.
+check(DEFAULT_LOOK.mask === false && !plain.sources.outside, '기본 보기는 범위 밖을 가리지 않음');
+const masked = terrainStyle(layers, colors, [], { mask: true }), added = masked.layers.slice(plain.layers.length);
+check(JSON.stringify({ ...masked, layers: masked.layers.slice(0, plain.layers.length), sources: { ...masked.sources, outside: undefined } })
+  === JSON.stringify({ ...plain, sources: { ...plain.sources, outside: undefined } }), '가리기는 기존 레이어와 소스를 바꾸지 않음');
+check(added.map(l => l.id).join() === 'outside,outside-edge' && added[0].type === 'fill' && added[1].type === 'line', '채움과 경계선을 맨 위에 더함');
+check(added.every(l => l.filter?.[2] === (l.type === 'fill' ? 'Polygon' : 'LineString')), '채움이 경계선 도형까지 면으로 칠하지 않게 거름');
+const [area, edge] = masked.sources.outside.data.features.map(f => f.geometry), box = area.coordinates[1];
+check(area.type === 'Polygon' && area.coordinates.length === 2 && edge.type === 'LineString', '세계 전체에서 상자 하나를 뺀 도형');
+check([Math.min, Math.max].every((pick, i) => pick(...box.map(p => p[0])) === TERRAIN_BOUNDS[i * 2] && pick(...box.map(p => p[1])) === TERRAIN_BOUNDS[i * 2 + 1])
+  && JSON.stringify(edge.coordinates) === JSON.stringify(box), '뚫린 자리와 경계선이 자료 범위와 같음');
+const spin = ring => Math.sign(ring.slice(1).reduce((sum, p, i) => sum + (p[0] - ring[i][0]) * (p[1] + ring[i][1]), 0));
+check(spin(area.coordinates[0]) === -spin(box), '바깥 고리와 뚫린 고리의 방향이 반대');
+check(![colors.sea, colors.land].includes(added[0].paint['fill-color'])
+  && added[0].paint['fill-color'] !== terrainStyle(layers, { ...colors, dark: true }, [], { mask: true }).layers.at(-2).paint['fill-color'], '바다색도 땅색도 아닌 중립색, 테마마다 다름');
+// 카스피해: 수면이 해수면보다 낮아 고도 색이 땅으로 칠하므로 바다색으로 덮는다. 실제 육지 자료에서 물가를 떼어 낸다.
+check(!plain.sources.caspian && order.indexOf('caspian') === order.indexOf('relief') + 1 && tinted.layers.find(l => l.id === 'caspian').paint['fill-color'] === colors.sea, '카스피해는 고도 색을 켤 때만 음영 위에 바다색으로');
+const land = JSON.parse(readFileSync(new URL('../../../web/data/geo/land.json', import.meta.url), 'utf8'));
+const sea = caspianSea(land).features[0].geometry.coordinates;
+const within = ([x, y]) => sea.some(([ring]) => ring.slice(1).reduce((hit, [x2, y2], i) => { const [x1, y1] = ring[i];
+  return (y1 > y) !== (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1 ? !hit : hit; }, false));
+check(sea.every(([ring]) => ring.every(([x, y]) => x >= 46 && x <= 50 && y >= 36 && y <= 43) && String(ring[0]) === String(ring.at(-1))), '카스피해 도형은 범위의 북동쪽 모서리 안에서 닫힘');
+check([[49.5, 42], [49.9, 42.9], [49.6, 39]].every(within), '카스피해의 물은 안쪽');
+check([[49.85, 40.4], [48.3, 41.9], [44.8, 41.7], [35.23, 31.78], [30, 34], [50, 28], [38, 42.5]].every(p => !within(p)), '바쿠·데르벤트·예루살렘과 다른 바다는 바깥쪽');
+check(caspianSea(null).features.length === 0 && caspianSea({ features: [{ geometry: null }] }).features.length === 0, '육지 자료가 없으면 덮지 않음');
 console.log(`Map stage unit: ${count} PASS`);
