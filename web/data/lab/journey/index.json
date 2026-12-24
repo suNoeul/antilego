@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "journeys": [
+    { "id": "samson", "title": "삼손 이야기", "passage": "사사기 13–16장", "spans": [["Judg", 13, 16]], "scenes": 8 },
+    { "id": "ruth", "title": "룻 이야기", "passage": "룻기 1–4장", "spans": [["Ruth", 1, 4]], "scenes": 6 },
+    { "id": "elijah", "title": "엘리야 이야기", "passage": "열왕기상 17–19장", "spans": [["1Kgs", 17, 19]], "scenes": 8 },
+    { "id": "rome", "title": "바울의 로마 항해", "passage": "사도행전 27–28장", "spans": [["Acts", 27, 28]], "scenes": 15 },
+    { "id": "paul-1", "title": "바울의 1차 전도 여행", "passage": "사도행전 13–14장", "spans": [["Acts", 13, 14]], "scenes": 14 }
+  ]
+}
