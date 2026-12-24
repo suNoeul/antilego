@@ -1,0 +1,148 @@
+// Spike 13 (A1): 지도 무대. 주소에 ?lab=stage 가 있을 때만 불러온다.
+// 패널의 지형 지도를 화면 대부분으로 잠깐 키워 보고, 닫으면 읽던 자리(스크롤·선택한 지명·지도 시점)로 돌아온다.
+// 패널의 MapLibre 지도(#terrain-map)를 그대로 옮겨 쓰므로 두 번째 GPU 컨텍스트나 타일 캐시를 만들지 않는다.
+// 지형을 쓸 수 없으면(?map=simple, 지형 실패) 여는 버튼을 조용히 숨긴다.
+const TILT = 50;
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export async function init(app, lab) {
+  const $ = app.$, wrap = $('map-wrap'), node = $('terrain-map'), panel = $('panel');
+  const row = wrap?.querySelector('.zoom-ctl');
+  if (!row || !node || !panel || typeof HTMLDialogElement !== 'function') return;
+  lab.css('stage.css');
+
+  const opener = document.createElement('button');
+  opener.id = 'stage-open'; opener.type = 'button'; opener.className = 'zbtn zbtn-txt stage-open';
+  opener.textContent = '크게 보기';
+  opener.setAttribute('aria-haspopup', 'dialog');
+  opener.setAttribute('aria-label', '지도를 크게 보기');
+  row.prepend(opener);
+
+  const dialog = document.createElement('dialog');
+  dialog.id = 'stage'; dialog.className = 'stage';
+  dialog.setAttribute('aria-label', '큰 지도');
+  dialog.innerHTML = `
+    <header class="stage-head">
+      <p id="stage-note" class="stage-note" role="status">현대 지형 참고 · 고대 지형 복원 아님</p>
+      <button id="stage-close" class="zbtn zbtn-txt" type="button" autofocus>닫기</button>
+    </header>
+    <div id="stage-map" class="stage-map"></div>
+    <footer class="stage-foot">
+      <p class="stage-attr">지형 © <a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener noreferrer">Mapterhorn</a> · 해안선·강·호수 Natural Earth</p>
+      <div class="stage-ctl" role="group" aria-label="큰 지도 조작">
+        <button id="stage-tilt" class="zbtn zbtn-txt" type="button" aria-pressed="false">기울이기</button>
+        <button id="stage-in" class="zbtn" type="button" aria-label="확대">+</button>
+        <button id="stage-out" class="zbtn" type="button" aria-label="축소">−</button>
+        <button id="stage-reset" class="zbtn" type="button" aria-label="처음 구도로">⟲</button>
+      </div>
+    </footer>`;
+  document.body.append(dialog);
+  const part = id => dialog.querySelector('#' + id);
+  const holder = part('stage-map');
+
+  let saved = null;      // 열 때 기억한 읽던 자리. null이면 닫힌 상태다.
+  let selfNav = false;   // 무대가 스스로 바꾼 선택인지
+  const isOpen = () => !!saved;
+  const live = () => (saved && app.terrain === saved.terrain && app.terrainActive() ? saved.terrain : null);
+
+  function sync() {
+    const t = live();
+    if (!t) return;
+    const zoom = t.map.getZoom();
+    part('stage-tilt').setAttribute('aria-pressed', String(t.map.getPitch() > 5));
+    part('stage-in').disabled = zoom >= t.map.getMaxZoom() - .01;
+    part('stage-out').disabled = zoom <= t.map.getMinZoom() + .01;
+  }
+
+  // 장면 범위를 큰 화면에 다시 맞춘 뒤 기울인다. 움직임 줄이기 설정이면 바로 옮긴다.
+  function frame(animate = true) {
+    const t = live();
+    if (!t) return;
+    t.fit(false);
+    t.map.easeTo({ pitch: TILT, bearing: 0, duration: animate && !reducedMotion() ? 500 : 0 });
+  }
+
+  // 선택을 바꾸되 방문 기록에 칸을 만들지 않는다. 닫을 때 되돌리기 위해서다.
+  function route(sel) {
+    const hash = `#${app.state.book}.${app.state.ch}${sel ? '/' + sel : ''}`;
+    if (location.hash === hash) return;
+    const oldURL = location.href;
+    history.replaceState(history.state, '', location.pathname + location.search + hash);
+    selfNav = true;
+    try { window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href })); }
+    finally { selfNav = false; }
+  }
+
+  function open() {
+    if (saved || !app.terrainActive() || !app.state.open) return false;
+    const terrain = app.terrain, map = terrain.map;
+    map.stop();
+    const c = map.getCenter();
+    saved = { terrain, book: app.state.book, ch: app.state.ch, sel: app.state.sel || null,
+      x: window.scrollX, y: window.scrollY, panelY: panel.scrollTop,
+      camera: { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() },
+      focus: document.activeElement, mark: document.createComment('stage') };
+    node.before(saved.mark);
+    holder.append(node);
+    dialog.showModal();
+    terrain.resize();
+    map.on('moveend', sync);
+    frame();
+    sync();
+    return true;
+  }
+
+  // restore=false: 무대가 열린 동안 장이 바뀌었을 때. 읽던 자리가 달라졌으므로 되돌리지 않는다.
+  function close({ restore = true } = {}) {
+    const s = saved;
+    if (!s) return false;
+    const t = live();
+    saved = null;
+    if (t) { t.map.off('moveend', sync); t.map.stop(); }
+    s.mark.replaceWith(node);
+    if (dialog.open) dialog.close();
+    if (restore && app.state.book === s.book && app.state.ch === s.ch) {
+      if ((app.state.sel || null) !== s.sel) route(s.sel);
+      if (t) { t.resize(); t.map.stop(); t.map.jumpTo(s.camera); }
+      panel.scrollTop = s.panelY;
+      window.scrollTo(s.x, s.y);
+    } else if (t) { t.resize(); t.fit(false); }
+    const back = [s.focus, opener, $('map-mode'), $('btn-map')]
+      .find(el => el?.isConnected && el.getClientRects?.().length && !el.closest('[inert]'));
+    back?.focus({ preventScroll: true });
+    return true;
+  }
+
+  opener.addEventListener('click', () => open());
+  part('stage-close').addEventListener('click', () => close());
+  part('stage-tilt').addEventListener('click', () => live()?.tilt());
+  part('stage-in').addEventListener('click', () => live()?.zoom(.7));
+  part('stage-out').addEventListener('click', () => live()?.zoom(-.7));
+  part('stage-reset').addEventListener('click', () => frame());
+  dialog.addEventListener('click', e => {
+    if (e.target === dialog) { close(); return; }             // 무대 바깥(어두운 배경)을 누르면 닫는다
+    const label = e.target.closest?.('.terrain-label[data-place]');
+    if (!label || !saved) return;
+    e.stopPropagation(); e.preventDefault();                  // 지명 선택이 방문 기록을 늘리지 않게 가로챈다
+    route(label.dataset.place);
+  }, true);
+  // Esc는 무대만 닫는다. 뒤에 있는 패널·성경 찾기 단축키로 새지 않게 한다.
+  document.addEventListener('keydown', e => {
+    if (!saved) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (!dialog.contains(e.target)) e.stopPropagation();
+  }, true);
+  dialog.addEventListener('keydown', e => e.stopPropagation());
+  dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  dialog.addEventListener('close', () => { if (saved) close(); });
+  lab.on('apply', detail => {
+    if (!saved || selfNav) return;
+    if (detail.book !== saved.book || detail.ch !== saved.ch) close({ restore: false });
+    else saved.sel = detail.sel || null;                      // 밖에서 바뀐 선택(뒤로 가기 등)은 새 기준이다
+  });
+  // 지형이 꺼지거나 실패하면 무대를 닫고 간단 지도로 돌아간다.
+  new MutationObserver(() => { if (saved && !live()) close(); })
+    .observe(wrap, { attributes: true, attributeFilter: ['class'] });
+
+  window.__antilegoStage = { open, close, isOpen, frame };
+}
