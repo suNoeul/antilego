@@ -72,6 +72,10 @@ try {
     return dots.length > 0 && dots.every(d => getComputedStyle(d).display === "none") && !document.querySelector("#map .journey-leg, #map .journey-route")`), '지도: 여정 중에는 기본 지명 점을 숨기고 기본 지도 안에는 아무것도 넣지 않음');
   check(await text('.journey-note') === '위치가 확정되지 않아 지도에 표시하지 않습니다.' && await js('return !document.querySelector(".journey-mark.is-current")'), '위치 미확정 장면: 안내문, 지금 표시 없음');
   check((await text('.journey-block .story-limit')).includes('선은 읽는 순서입니다. 실제 경로가 아닙니다.') && await text('#map-wrap .journey-badge') === '선은 읽는 순서 · 실제 경로 아님', '선이 읽는 순서임을 화면에 적음');
+  await still(); await until('document.getElementById("panel").getBoundingClientRect().right <= innerWidth + 1', '패널이 자리를 잡음');
+  const over = await js('const m = [...document.querySelectorAll(".journey-mark")].find(m => getComputedStyle(m).display !== "none"), r = m.getBoundingClientRect(); return [__antilego.state.view.z, r.left + r.width / 2, r.top + r.height / 2, document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === m]');
+  await c.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: over[1], y: over[2], deltaX: 0, deltaY: -120 });
+  check(over[3] && await until(`__antilego.state.view.z > ${over[0]} * 1.1`, '번호 위의 휠'), '번호 위에서 굴린 휠도 간단 지도를 확대함');
   await js('document.querySelector(".journey-next").focus()'); await key(c, 'Enter'); await arrived(samson, 3);
   await until('document.querySelector(\'.journey-mark[data-place="ac87d4c"]\')?.classList.contains("is-current")', '지금 표시');
   check(await js(`const m = document.querySelector('.journey-mark[data-place="ac87d4c"]'), b = document.getElementById("map").getBoundingClientRect(), r = m.getBoundingClientRect();
@@ -187,6 +191,23 @@ try {
     m = document.getElementById("map").getBoundingClientRect(); return k.top >= p.top && k.bottom <= innerHeight && m.height >= 120 && m.top < innerHeight`), '모바일: 조작부와 지도가 시트 안에 보임');
   check(await js('const v = document.querySelector(".journey-verse").getBoundingClientRect(); return v.top >= 40 && v.bottom <= document.getElementById("panel").getBoundingClientRect().top + 4'), '모바일: 근거 절이 시트 위 본문에 보임');
   await shot(c, 'journey-rome-mobile.png');
+  await js('__labJourney.finish(false)');
+  await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  const crowded = [];
+  for (const entry of index.journeys) {
+    const j = data(entry.id);
+    await js(`__labJourney.start("${j.id}", 0)`);
+    for (let n = 0; n < j.scenes.length; n++) {
+      if (n) await js('__labJourney.step(1)');
+      await arrived(j, n);
+      if (await js(`await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const rect = s => [...document.querySelectorAll(s)].filter(m => getComputedStyle(m).display !== 'none').map(m => m.getBoundingClientRect()), all = [...rect('.journey-mark'), ...rect('.journey-label')];
+        return all.some((a, i) => all.slice(i + 1).some(b => a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5))`)) crowded.push(`${j.id} ${n + 1}`);
+    }
+    await js('__labJourney.finish(false)');
+  }
+  check(crowded.length === 0, `모바일: 모든 장면에서 번호·이름표끼리 겹치지 않음 (겹침: ${crowded.join(', ') || '없음'})`);
+  await c.send('Emulation.setEmulatedMedia', { features: [] });
   await metrics(c, { width: 1280, height: 800, mobile: false });
 
   // 6) 목록을 못 받으면 기존 삼손 데모가 그대로 남는다.

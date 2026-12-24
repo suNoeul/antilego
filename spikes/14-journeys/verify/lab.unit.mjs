@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SAMSON } from '../../../web/reading-context.js';
 import { computeEvidence, classify, serialize, RAW_PATH, EVIDENCE_PATH, THRESHOLD } from '../build-evidence.mjs';
-import { numbersText, buildView } from '../../../web/lab/journey/map.js';
+import { numbersText, buildView, mercator, unmercator, groundPoint } from '../../../web/lab/journey/map.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const json = path => JSON.parse(readFileSync(root + path, 'utf8'));
@@ -132,6 +132,17 @@ for (const entry of index.journeys) {
   equal(view.legs.map(l => l.at), [...view.legs.map(l => l.at)].sort((a, b) => a - b), `${entry.id}: 선의 순서가 장면 순서`);
   ok(view.stops.every(s => s.lon === places[s.place].lon && s.lat === places[s.place].lat), `${entry.id}: 좌표는 places.json 그대로`);
 }
+
+// 기울인 지형 지도에서 본 지면의 자리 (같은 파일의 순수 계산. 실제 MapLibre 와의 대조는 lab.terrain.mjs 가 한다)
+const about = (a, b, label) => { assert.ok(Math.abs(a - b) < 1e-6, `${label}: ${a} ≠ ${b}`); checks++; };
+const view0 = { lon: 35, lat: 32, zoom: 9, pitch: 0, bearing: 0, fov: 36.87, w: 400, h: 300 }, tilt = { ...view0, pitch: 55 };
+const [backLon, backLat] = unmercator(...mercator(28.95, 41.01));
+about(backLon, 28.95, '메르카토르 왕복 경도'); about(backLat, 41.01, '메르카토르 왕복 위도');
+const mid = groundPoint(35, 32, tilt);
+about(mid.x, 200, '지도 한가운데 x'); about(mid.y, 150, '지도 한가운데 y'); about(mid.depth, 1, '지도 한가운데 깊이');
+ok(groundPoint(36, 32, view0).x > 200 && groundPoint(35, 33, view0).y < 150 && groundPoint(35, 25, view0).depth === 1, '위에서 볼 때: 동쪽은 오른쪽, 북쪽은 위, 깊이는 모두 같음');
+ok(groundPoint(36, 32, { ...view0, bearing: 90 }).y < 150, '동쪽을 위로 돌리면 동쪽이 위');
+ok(groundPoint(35, 33, tilt).depth > 1 && groundPoint(35, 31.8, tilt).depth < 1 && groundPoint(35, 29, tilt).depth < 0, '기울이면 북쪽은 멀고, 먼 남쪽은 카메라 뒤');
 
 // 딸린 모듈 문법 (run.mjs 는 web/lab/*.js 만 본다)
 const sub = 'web/lab/journey/';
