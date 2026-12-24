@@ -93,7 +93,7 @@ function paint(n, theme) {
     n.setAttribute(k, c ? c.color : value);
     if (c && c.opacity < 1) n.setAttribute(k + '-opacity', +c.opacity.toFixed(3));
   }
-  if (n.getAttribute('font-family') === 'system-ui, sans-serif') n.setAttribute('font-family', SANS);
+  if (n.getAttribute('font-family') === 'system-ui, sans-serif') n.removeAttribute('font-family');   // 맨 바깥 요소의 SANS 를 물려받는다
   for (const c of n.children) paint(c, theme);
 }
 
@@ -124,7 +124,7 @@ function eraBadge(theme) {
   const color = name => parseColor(theme.color(name)).color;
   const g = node('g', { class: 'era-badge', opacity: .9 });
   g.append(node('rect', { x: 6.5, y: 6.5, width: 33, height: 17, rx: 8.5, fill: color('--panel-bg'), stroke: color('--line') }),
-    node('text', { x: 23, y: 18.5, 'text-anchor': 'middle', 'font-size': 10, 'font-family': SANS, fill: color('--label-dim') }, '대략'));
+    node('text', { x: 23, y: 18.5, 'text-anchor': 'middle', 'font-size': 10, fill: color('--label-dim') }, '대략'));
   return g;
 }
 
@@ -273,7 +273,7 @@ export function createCore({ web = new URL('../../web/', import.meta.url), data 
 
   // --- 지도 ---
   // tolerance: 지형 윤곽에서 이보다 작은 굴곡(px)을 덜어낸다. 0 이면 웹과 같은 윤곽.
-  // maxChars:  SVG 가 이 글자 수를 넘으면 tolerance 를 한 단계씩 올려 줄인다(본문에 그대로 싣는 MCP 용).
+  // maxChars:  SVG 가 이 글자 수를 넘으면 tolerance 를 한 단계씩 올려 줄인다(답에 그대로 싣는 MCP 용). 지명이 아주 많으면 넘을 수 있다.
   // credit:    false 면 출처 줄을 그림에서 뺀다. 그때도 <metadata> 에는 남는다.
   function render(passage, { place, version, theme = 'light', width = DEFAULT_SIZE.width, height = DEFAULT_SIZE.height,
     regions = false, credit = true, tolerance = 0, maxChars = Infinity } = {}) {
@@ -349,12 +349,13 @@ export function createCore({ web = new URL('../../web/', import.meta.url), data 
       const { root } = tol === 0 ? drawn : { root: drawScene(scene, layers(), width, mapHeight).root };
       trimPaths(root, width, mapHeight, { tolerance: tol });
       paint(root, look);
+      root.setAttribute('font-family', SANS);
       if (beyond) leaveUnknownBlank(root, box, width, mapHeight, look);
       if (regions && scene.regions.length) root.append(eraBadge(look));
       if (lines.length) {
         root.append(node('rect', { x: 0, y: mapHeight, width, height: height - mapHeight, fill: parseColor(look.color('--panel-bg')).color }),
           ...lines.map((t, i) => node('text', { x: CREDIT.x, y: mapHeight + CREDIT.top + (i + 1) * CREDIT.line - 3,
-            'font-size': CREDIT.size, 'font-family': SANS, fill: parseColor(look.color('--label-dim')).color }, t)));
+            'font-size': CREDIT.size, fill: parseColor(look.color('--label-dim')).color }, t)));
         root.setAttribute('height', height);
         root.setAttribute('viewBox', `0 0 ${width} ${height}`);
       }
@@ -364,8 +365,8 @@ export function createCore({ web = new URL('../../web/', import.meta.url), data 
       return serialize(root) + '\n';
     };
     let used = tolerance, svg = finish(used);
-    for (const t of [.25, .5, 1, 2]) {
-      if (svg.length <= maxChars) break;
+    for (const t of [.25, .5, 1, 2, 4]) {
+      if (svg.length <= maxChars || t > width / 640) break;     // 폭 640 에서 1px 보다 거칠게 만들지 않는다
       if (t > used) svg = finish(used = t);
     }
     return { svg, passage: ref.id, title: ref.title, version: ver.id, version_name: ver.name, theme, width, height, map_height: mapHeight,
