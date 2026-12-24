@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="지도: 소라, 에스다올, 마하네단">
+<title>사사기 13장 지도</title>
+<desc>점은 지명의 대표 좌표입니다. 실제 이동 경로나 걸린 시간을 나타내지 않습니다. 해안선·강·호수는 현대 지형 자료입니다.</desc>
+<metadata>출처
+- 성경전서 개역한글판 (대한성서공회, 저작재산권 만료 · 성명표시) https://www.bskorea.or.kr/ · 변경: 없음 — 원문 그대로
+- OpenBible.info Bible Geocoding (CC BY 4.0) https://www.openbible.info/geo/ · 라이선스 https://creativecommons.org/licenses/by/4.0/ · 변경: 장소 선별·좌표 대표점 선택·한글 지명 매핑
+- STEPBible TIPNR (Tyndale House, Cambridge, CC BY 4.0) https://github.com/STEPBible/STEPBible-Data · 라이선스 https://creativecommons.org/licenses/by/4.0/ · 변경: 동명이지 식별에 사용
+- Natural Earth 1:10m (public domain) https://www.naturalearthdata.com/ · 변경: bbox 클리핑·단순화
+</metadata>
+<rect x="0" y="0" width="640" height="444" fill="#cfe3e6"/>
+<path d="M648-8l0 460-656 0 0-460z" fill="#f6f1e7" stroke="#a08461" stroke-width="0.8" stroke-linejoin="round"/>
+<line x1="289.1" y1="285.3" x2="289.1" y2="289.1" stroke="#a08461" stroke-width="0.6" pointer-events="none"/>
+<line x1="292.2" y1="158.7" x2="292.2" y2="160.9" stroke="#a08461" stroke-width="0.6" pointer-events="none"/>
+<line x1="350.9" y1="263.8" x2="350.9" y2="266.1" stroke="#a08461" stroke-width="0.6" pointer-events="none"/>
+<circle cx="289.1" cy="285.3" r="4" fill="#8a5a2b" data-place="a08174b"><title>소라</title></circle>
+<circle cx="292.2" cy="158.7" r="2" fill="#c7b8a3" data-place="a355b6e"><title>에스다올</title></circle>
+<circle cx="350.9" cy="263.8" r="2" fill="#c7b8a3" data-place="ab3fd96"><title>마하네단</title></circle>
+<text x="289.1" y="305.3" fill="#2b2b2b" text-anchor="middle" font-size="13" font-weight="700" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">소라</text>
+<text x="292.2" y="174.7" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">에스다올</text>
+<text x="350.9" y="279.8" fill="#2b2b2b" text-anchor="middle" font-size="11" font-weight="400" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">마하네단</text>
+<rect x="0" y="444" width="640" height="36" fill="#fffdf8"/>
+<text x="8" y="459" font-size="10" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif" fill="#7d6f5c">OpenBible.info Bible Geocoding, STEPBible TIPNR (CC BY 4.0, 가공) · Natural Earth 1:10m (public domain)</text>
+<text x="8" y="472" font-size="10" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif" fill="#7d6f5c">성경전서 개역한글판 © 대한성서공회</text>
+</svg>

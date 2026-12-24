@@ -1,7 +1,11 @@
 // 코어 검사. 외부망도 브라우저도 쓰지 않는다. 전체 검사(run.mjs)가 함께 돌린다.
 //   node spikes/21-core-cli-mcp/verify/lab.unit.mjs
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { renderScene, clampView, BASE_VIEW } from '../../../web/map.js';
 import { regionLabels } from '../../../web/region-labels.js';
 import { createCore, buildScene, indexEras, eraOf, drawScene, distanceKm, directionOf, relation, InputError } from '../core.mjs';
@@ -244,9 +248,43 @@ equal(described, chapters.length, '모든 장의 설명');
 equal(eraOf(eraIndex, 'Gen', 11)?.id, 'primeval', '창세기 1–11장의 판정은 웹의 자료를 따름');
 
 // ---------------------------------------------------------------------------
-// 7. 바깥 자료를 쓰지 않는다
+// 7. CLI
 // ---------------------------------------------------------------------------
 const dir = new URL('spikes/21-core-cli-mcp/', root);
+// 저장소를 읽는 것만 허락하고 돌린다. 쓰기 · 다른 프로그램 실행(그리고 Node 25부터는 네트워크)을 시도하면 실패한다.
+const readOnly = process.allowedNodeEnvironmentFlags.has('--permission') ? ['--permission', `--allow-fs-read=${fileURLToPath(root)}`] : [];
+const cli = (args, flags = readOnly) => {
+  const r = spawnSync(process.execPath, [...flags, fileURLToPath(new URL('cli.mjs', dir)), ...args], { encoding: 'utf8', cwd: tmpdir() });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+};
+for (const [args, options] of [[['render', 'Josh.10'], {}], [['render', 'Acts.27', '--theme', 'dark'], { theme: 'dark' }],
+  [['render', 'Judg.13', '--place', 'a08174b'], { place: 'a08174b' }],
+  [['render', '여호수아', '15장', '--ver', 'bsb', '--size', '1600x1200', '--regions'], { version: 'bsb', width: 1600, height: 1200, regions: true }]]) {
+  const r = cli(args), map = core.render(args.slice(1).filter((a, i, l) => !a.startsWith('--') && !(l[i - 1] ?? '').startsWith('--')).join(' '), options);
+  equal([r.code, r.out], [0, map.svg], args.join(' '));
+  ok(map.notes.every(n => r.err.includes(n)), '안내는 표준 오류로');
+}
+equal(JSON.parse(cli(['places', 'Josh.10', '--json']).out), core.listPlaces('Josh.10'), 'places --json');
+ok(/^여호수아 10장 \(개역한글\) — 지명 20곳\n[^]*aede336  기브온 \(Gibeon\)  31\.\d{4}, 35\.\d{4}  1, 2, 4, 5, 6, 10, 12, 41절\n[^]*CC BY 4\.0/.test(cli(['places', 'Josh.10']).out), 'places');
+equal(cli(['describe', 'Judg.13', '--place', '에스다올']).out, core.describe('Judg.13', { place: 'a355b6e' }).text, 'describe');
+ok(['render', 'places', 'describe'].every(c => cli(['--help']).out.includes(c)) && cli([]).code === 0, '쓰는 법');
+for (const [args, why] of [[['render'], /책과 장/], [['draw', 'Josh.10'], /없는 명령/], [['render', 'Josh.99'], /99장이 없습니다/], [['render', 'Josh.10', '--size', 'big'], /폭x높이/],
+  [['render', 'Josh.10', '--colour'], /옵션을 읽지 못했습니다/], [['places', 'Josh.10', '--theme', 'dark'], /쓰지 않는 옵션/], [['render', 'Josh.10', '-o', 'map.png'], /\.svg/],
+  [['render', 'Josh.10', '--ver', 'esv'], /온라인 전용/], [['toString', 'Josh.10'], /없는 명령/]]) {
+  const r = cli(args);
+  ok(r.code === 2 && r.out === '' && why.test(r.err) && !/\n\s+at /.test(r.err), `거절: ${args.join(' ')}`);
+}
+const tmp = mkdtempSync(join(tmpdir(), 'antilego-cli-'));
+try {
+  const file = join(tmp, 'map.svg'), saved = cli(['render', 'Judg.13', '-o', file], []);
+  equal([saved.code, saved.out, readFileSync(file, 'utf8')], [0, '', core.render('Judg.13').svg], '파일로 저장');
+  const failed = cli(['render', 'Judg.13', '-o', join(tmp, 'no', 'map.svg')], []);
+  ok(failed.code === 1 && /저장하지 못했습니다/.test(failed.err), '쓸 수 없는 자리');
+} finally { rmSync(tmp, { recursive: true, force: true }); }
+
+// ---------------------------------------------------------------------------
+// 8. 바깥 자료를 쓰지 않는다
+// ---------------------------------------------------------------------------
 for (const file of readdirSync(dir).filter(f => f.endsWith('.mjs'))) {
   const src = readFileSync(new URL(file, dir), 'utf8');
   for (const [, from] of src.matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) assert.ok(/^(?:node:(?:fs|path|url|util|string_decoder|crypto)|\.{1,2}\/)/.test(from), `${file}: ${from}`);

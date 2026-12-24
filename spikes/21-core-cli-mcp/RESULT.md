@@ -2,13 +2,13 @@
 
 2026-12-24. 담당: Claude Worker(D1). Spike 코드는 Codex 담당이지만, 순호 님의 2026-12-24 지시(Codex 한도 소진)로 Claude가 맡았다.
 
-> 구간 1(코어)까지의 기록이다. CLI와 MCP 서버는 다음 구간에서 이어 쓴다.
+> 구간 2(코어, CLI)까지의 기록이다. MCP 서버는 다음 구간에서 이어 쓴다.
 
 ## 검증할 질문
 
 웹의 지도 계산을 고치지 않고 그대로 가져다 써서, 화면 없이 같은 지도를 낼 수 있는가. MCP 도구로 쓸 만한가.
 
-## 만든 것 (구간 1)
+## 만든 것
 
 | 파일 | 역할 |
 |---|---|
@@ -16,7 +16,21 @@
 | `svg-dom.mjs` | `web/map.js`의 `renderScene`이 쓰는 만큼만 SVG 요소를 흉내 내고, 문자열로 내보낸다. 화면 밖 지형을 잘라 파일을 줄인다 |
 | `theme.mjs` | `web/styles.css`에서 밝은/어두운 화면의 색을 읽어 CSS 변수를 실제 값으로 바꾼다 |
 | `unsettled.json`, `build-unsettled.mjs` | 출처가 스스로 '위치를 모름'·'지명이 아님'으로 본 20곳의 목록과 만드는 스크립트 |
+| `cli.mjs` | `render`, `places`, `describe` 세 명령 |
 | `verify/lab.unit.mjs`, `verify/xml.mjs` | 검사와 작은 XML 해석기 |
+| `verify/shots.mjs` | CLI로 SVG를 만들고 Chrome으로 PNG를 찍어 `shots/`에 남긴다 |
+
+## 쓰는 법 — CLI
+
+```bash
+node spikes/21-core-cli-mcp/cli.mjs render Josh.10 -o josh10.svg
+node spikes/21-core-cli-mcp/cli.mjs render Acts.27 --theme dark --size 1280x720 -o acts27.svg
+node spikes/21-core-cli-mcp/cli.mjs render Judg.13 --place a08174b -o judg13.svg     # --place 소라 도 된다
+node spikes/21-core-cli-mcp/cli.mjs places 여호수아 10장
+node spikes/21-core-cli-mcp/cli.mjs describe Josh.10
+```
+
+SVG나 글은 표준 출력으로, 안내는 표준 오류로 나간다. 잘못 적으면 고치는 방법을 말하고 종료 코드 2로 끝난다.
 
 ## 판단과 근거
 
@@ -36,4 +50,4 @@
 
 ## 검사
 
-`node spikes/11-reading-context/verify/run.mjs --unit` 통과. 이 실험의 검사는 111건이다.
+`node spikes/11-reading-context/verify/run.mjs --unit` 통과. 이 실험의 검사는 135건이다.
