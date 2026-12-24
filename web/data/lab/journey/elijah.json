@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "elijah",
+  "title": "엘리야 이야기",
+  "passage": "열왕기상 17–19장",
+  "spans": [["1Kgs", 17, 19]],
+  "scenes": [
+    { "ref": ["1Kgs", 17, 5], "place": "aa7bee8", "name": "그릿", "map": "none", "why": "uncertain",
+      "title": "요단 앞 그릿 시냇가",
+      "quote": "저가 여호와의 말씀과 같이 하여 곧 가서 요단 앞 그릿 시냇가에 머물매" },
+    { "ref": ["1Kgs", 17, 10], "place": "a6fa2d3", "name": "사르밧", "map": "point",
+      "title": "사르밧 성문",
+      "quote": "저가 일어나 사르밧으로 가서 성문에 이를 때에", "cut": "tail" },
+    { "ref": ["1Kgs", 18, 20], "place": "a3e21c6", "name": "갈멜산", "map": "point",
+      "title": "갈멜산",
+      "quote": "아합이 이에 이스라엘 모든 자손에게로 보내어 선지자들을 갈멜산으로 모으니라" },
+    { "ref": ["1Kgs", 18, 40], "place": "a5a6458", "name": "기손 시내", "map": "area",
+      "title": "기손 시내",
+      "quote": "엘리야가 저희를 기손 시내로 내려다가 거기서 죽이니라", "cut": "lead" },
+    { "ref": ["1Kgs", 18, 42], "place": "a3e21c6", "name": "갈멜산", "map": "point",
+      "title": "갈멜산 꼭대기",
+      "quote": "엘리야가 갈멜산 꼭대기로 올라가서 땅에 꿇어엎드려 그 얼굴을 무릎 사이에 넣고", "cut": "lead" },
+    { "ref": ["1Kgs", 18, 46], "place": "ae0bf4a", "name": "이스르엘", "map": "point",
+      "title": "이스르엘로 들어가는 곳",
+      "quote": "저가 허리를 동이고 이스르엘로 들어가는 곳까지 아합 앞에서 달려갔더라", "cut": "lead" },
+    { "ref": ["1Kgs", 19, 3], "place": "ad2f6c2", "name": "브엘세바", "map": "point",
+      "title": "유다에 속한 브엘세바",
+      "quote": "유다에 속한 브엘세바에 이르러 자기의 사환을 그곳에 머물게 하고", "cut": "lead" },
+    { "ref": ["1Kgs", 19, 8], "place": "a9bb03e", "name": "호렙", "map": "none", "why": "uncertain",
+      "title": "하나님의 산 호렙",
+      "quote": "사십주 사십야를 행하여 하나님의 산 호렙에 이르니라", "cut": "lead" }
+  ]
+}

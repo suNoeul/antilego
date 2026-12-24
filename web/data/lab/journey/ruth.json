@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "ruth",
+  "title": "룻 이야기",
+  "passage": "룻기 1–4장",
+  "spans": [["Ruth", 1, 4]],
+  "scenes": [
+    { "ref": ["Ruth", 1, 1], "place": "a112427", "name": "베들레헴", "map": "point",
+      "title": "유다 베들레헴",
+      "quote": "유다 베들레헴에 한 사람이 그 아내와 두 아들을 데리고 모압 지방에 가서 우거하였는데", "cut": "lead" },
+    { "ref": ["Ruth", 1, 2], "place": "aa0b1d6", "name": "모압", "map": "area",
+      "title": "모압 지방",
+      "quote": "그들이 모압 지방에 들어가서 거기 유하더니", "cut": "lead" },
+    { "ref": ["Ruth", 1, 6], "place": "aa0b1d6", "name": "모압", "map": "area",
+      "title": "모압 지방에서 돌아오려 하다",
+      "quote": "이에 두 자부와 함께 일어나 모압 지방에서 돌아오려 하여", "cut": "lead" },
+    { "ref": ["Ruth", 1, 19], "place": "a112427", "name": "베들레헴", "map": "point",
+      "title": "베들레헴에 이르다",
+      "quote": "이에 그 두 사람이 행하여 베들레헴까지 이르니라", "cut": "tail" },
+    { "ref": ["Ruth", 2, 4], "place": "a112427", "name": "베들레헴", "map": "point",
+      "title": "보아스가 베들레헴에서 오다",
+      "quote": "마침 보아스가 베들레헴에서부터 와서 베는 자들에게 이르되", "cut": "tail" },
+    { "ref": ["Ruth", 4, 11], "place": "a112427", "name": "베들레헴", "map": "point",
+      "title": "성문의 백성과 장로들",
+      "quote": "너로 에브랏에서 유력하고 베들레헴에서 유명케 하시기를 원하며", "cut": "lead" }
+  ]
+}
