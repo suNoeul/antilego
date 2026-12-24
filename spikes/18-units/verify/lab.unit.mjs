@@ -7,7 +7,11 @@ import { findForms } from '../build/survey.mjs';
 import { loadVersion } from '../build/bible.mjs';
 import { FORMS } from '../dict/forms.mjs';
 import { NOT_MARKED, QTY_REVIEWED } from '../dict/excluded.mjs';
-import { fmtRange, rangeOf, fmtQty, hourToClock } from '../../../web/lab/units/core.js';
+import { readFileSync } from 'node:fs';
+import { dictJson } from '../build/build.mjs';
+import { metricValues } from '../audit/metric.mjs';
+import { UNITS, NOTES } from '../dict/units.mjs';
+import { fmtRange, rangeOf, fmtQty, fmtNum, fmtWage, hourToClock, josa, describe } from '../../../web/lab/units/core.js';
 
 let checks = 0;
 const equal = (actual, expected, label) => { assert.deepEqual(actual, expected, label); checks++; };
@@ -86,10 +90,63 @@ equal(rangeOf(cubit, 2), [0.894, 1.046], '두 규빗');
 equal(rangeOf({ lo: 39, hi: 41 }, [2, 3]), [78, 123], '두 세 통');
 equal([rangeOf(cubit, 0), rangeOf(cubit, [3, 2]), rangeOf({}, 1), rangeOf(null, 1)], [null, null, null, null], '셈할 수 없으면 null');
 for (const [lo, hi, base, text, digits] of [[0.447, 0.523, 'm', '약 45~52cm'], [134.1, 156.9, 'm', '약 130~160m'], [185, 185, 'm', '약 185m', 3], [2220000, 2220000, 'm', '약 2,200km'],
-  [10.4, 14.5, 'g', '약 10~15g'], [31.1e6, 43.6e6, 'g', '약 31~44t'], [440000, 800000, 'L', '약 44만~80만L'], [22000, 40000, 'L', '약 22,000~40,000L'], [0.31, 0.56, 'L', '약 310~560mL'],
-  [0, 1, 'm', ''], [2, 1, 'm', ''], [1, 2, 'x', '']]) equal(fmtRange(lo, hi, base, digits), text, `범위 ${lo}~${hi}${base}`);
-for (const [q, text] of [[1, '1'], [12000, '12,000'], [2.5, '2.5'], [0.1, '10분의 1'], [1 / 3, '3분의 1'], [0.3, '10분의 3'], [[2, 3], '2~3'], [null, '']]) equal(fmtQty(q), text, `수량 ${q}`);
+  [10.4, 14.5, 'g', '약 10~15g'], [31.1e6, 43.6e6, 'g', '약 31~44t'], [440000, 800000, 'L', '약 44만~80만L'], [22000, 40000, 'L', '약 2만 2천~4만L'], [0.31, 0.56, 'L', '약 310~560mL'],
+  [0.91, 1.1, 'L', '약 0.91~1.1L'], [4047, 4047, 'm2', '약 4,000㎡'], [0, 1, 'm', ''], [2, 1, 'm', ''], [1, 2, 'x', '']]) equal(fmtRange(lo, hi, base, digits), text, `범위 ${lo}~${hi}${base}`);
+for (const [q, text] of [[1, '한'], [2, '두'], [60, '60'], [12000, '1만 2천'], [2.5, '2.5'], [0.1, '10분의 1'], [0.333333, '3분의 1'], [0.3, '10분의 3'], [[25, 30], '25~30'], [null, '']]) equal(fmtQty(q), text, `수량 ${q}`);
+for (const [n, text] of [[44000, '4만 4천'], [200000, '20만'], [1600, '1,600'], [0.52, '0.52'], [45, '45']]) equal(fmtNum(n), text, `수 ${n}`);
+for (const [unit, q, text] of [['denarius', 1, '품꾼의 하루 품삯'], ['denarius', 300, '품꾼의 300일 품삯'], ['mna', 10, '품꾼의 1,000일 품삯쯤'], ['talentMoney', 10000, '품꾼의 20만 년 품삯쯤'],
+  ['lepton', 2, '품꾼 하루 품삯의 64분의 1에서 40분의 1'], ['stater', null, '품꾼의 나흘 품삯쯤']]) equal(fmtWage(UNITS[unit], q), text, `품삯 ${unit} ${q}`);
+equal([josa('규빗', '은', '는'), josa('에바', '은', '는'), josa('BSB', '은', '는')], ['규빗은', '에바는', 'BSB는'], '조사');
 for (const [n, night, text] of [[3, false, '오전 9시쯤'], [6, false, '낮 12시쯤'], [9, false, '오후 3시쯤'], [11, false, '오후 5시쯤'], [3, true, '밤 9시쯤'], [6, true, '자정쯤'], [0, false, ''], [13, false, '']])
   equal(hourToClock(n, night), text, `제 ${n}시`);
 
-console.log(`Units unit: ${checks} checks PASS`);
+// ── 6) 배포 데이터: 모든 표시가 본문 글자와 같고, 지명이나 다른 표시와 겹치지 않는다 ──
+const json = f => JSON.parse(readFileSync(new URL(`../../../web/data/lab/units/${f}`, import.meta.url), 'utf8'));
+const dict = json('dict.json');
+equal(dict, JSON.parse(JSON.stringify(dictJson())), 'dict.json이 dict/units.mjs와 같다');
+const marks = json('krv.json'), used = new Map(), notesUsed = new Set();
+let total = 0;
+for (const [key, rows] of Object.entries(marks)) {
+  let last = [0, 0];
+  for (const [v, s, t, unit, qty, note] of rows) {
+    const ref = `${key}.${v}`, verse = krv.get(ref);
+    assert.equal(verse?.text.slice(s, s + t.length), t, `${ref} 표시 글자`);
+    assert.ok(!verse.mentions.some(m => s < m.e && m.s < s + t.length), `${ref} 지명과 겹침`);
+    assert.ok(v > last[0] || (v === last[0] && s >= last[1]), `${ref} 표시 순서와 겹침`);
+    assert.ok(dict.units[unit], `${ref} 단위 ${unit}`);
+    assert.ok(qty == null || (Array.isArray(qty) ? qty[0] > 0 && qty[1] > qty[0] : qty > 0), `${ref} 수량`);
+    const d = describe({ t, unit, qty, note }, dict);
+    assert.ok(d.text && d.src.length && !/undefined|NaN|null/.test(JSON.stringify(d)), `${ref} 풀이 문장`);
+    if (dict.units[unit].kind !== 'word') assert.ok(d.value, `${ref} 셈한 값`);
+    if (note) { assert.ok(dict.notes[note], `${ref} 덧붙이는 말`); notesUsed.add(note); }
+    used.set(unit, (used.get(unit) || 0) + 1); last = [v, s + t.length]; total++;
+  }
+}
+checks += total;
+equal(Object.keys(dict.units).filter(u => !used.has(u)), [], '쓰이지 않는 단위가 없다');
+equal(Object.keys(NOTES).filter(n => !notesUsed.has(n)), [], '쓰이지 않는 덧붙이는 말이 없다');
+// 이름과 글자가 같은 곳, 모호해서 뺀 곳에는 표시가 없다
+const inVerse = ref => { const [b, c, v] = ref.split('.'); return (marks[`${b}.${c}`] || []).filter(r => r[0] === Number(v)); };
+for (const ref of ['Gen.25.4', 'Gen.46.21', '1Chr.1.33', '1Chr.2.46', '1Chr.8.31', '2Kgs.15.25', 'Isa.7.1', 'Isa.60.6', 'Judg.3.16', 'Ezek.42.16', 'Ezek.42.20', 'Ezek.45.1', 'Ezek.48.8', 'Ezek.48.35', 'Deut.25.14', 'Prov.20.10', 'Gen.33.19', 'Rev.17.12'])
+  equal(inVerse(ref), [], `${ref} 표시 없음`);
+equal(inVerse('Ezek.45.2').map(r => r[2]), ['오십척'], '겔 45:2는 히브리어에 규빗이 있는 곳만');
+
+// ── 7) 풀이 문장: [절, 몇 번째, 본문의 말, 셈한 값, 풀이에 들어가야 하는 말] ──
+for (const [ref, n, head, value, part] of [
+  ['Gen.6.15', 0, '삼백 규빗', '약 130~160m', '한 규빗은 약 45~52cm입니다.'], ['Exod.25.10', 2, '일 규빗 반', '약 67~78cm', '팔꿈치에서'],
+  ['Exod.38.25', 1, '일백 달란트', '약 3.1~4.4t', '삼천 세겔입니다(출 38:25-26)'], ['1Sam.17.4', 0, '여섯 규빗 한 뼘', '약 2.9~3.4m', '사해사본'],
+  ['1Sam.17.5', 0, '오천 세겔', '약 52~73kg', '무게 단위'], ['Ezek.40.5', 1, '육척', '약 3.1~3.2m', '긴 규빗은 약 52~53cm입니다.'],
+  ['Matt.18.24', 0, '일만 달란트', '품꾼의 20만 년 품삯쯤', '육천 데나리온'], ['Matt.18.28', 0, '백 데나리온', '품꾼의 100일 품삯', '마 20:2'],
+  ['Matt.20.3', 0, '제 삼시', '오전 9시쯤', '해 뜰 때부터'], ['Matt.20.6', 0, '제 십일시', '오후 5시쯤', '열둘로'], ['Matt.14.25', 0, '밤 사경', '새벽 3시쯤부터 6시쯤까지', '우리 전통의 사경'],
+  ['John.11.9', 0, '열 두시', '열두 시간', '낮의 길이'], ['John.11.18', 0, '오리', '약 2.8km', '원문은 15 스다디온입니다.'], ['Matt.5.41', 0, '오리', '약 1.48km', '원문은 한 밀리온입니다.'],
+  ['Luke.24.13', 0, '이십 오리', '약 11km', '원문은 60 스다디온입니다.'], ['John.21.8', 0, '오십 간', '약 89~100m', '원문은 200 규빗입니다.'], ['John.19.14', 0, '제 육시', '낮 12시쯤', '견해도 있습니다'],
+  ['Acts.27.28', 0, '이십 길', '약 37m', '두 팔을 벌린'], ['Luke.16.7', 0, '백 석', '약 2만 2천~4만L', '석은 고르를 옮긴 말입니다.'],
+  ['Rev.21.16', 0, '일만 이천 스다디온', '약 2,200km', '약 185m입니다.'], ['Rev.21.17', 0, '일백 사십 사 규빗', '약 64~75m', '팔꿈치에서'], ['Rev.16.21', 0, '한 달란트', '약 31~44kg', '무게 단위'],
+]) {
+  const [, , t, unit, qty, note] = inVerse(ref)[n] || [];
+  const d = describe({ t, unit, qty, note }, dict);
+  equal([d?.head, d?.value, d?.text.includes(part)], [head, value, true], `${ref} ${head} 풀이: ${d?.value} / ${d?.text}`);
+}
+equal(metricValues('(137.2 meters long, 22.9 meters wide), 4.4 million liters, 78.8 to 118.1 liters').map(x => x.x), [137.2, 22.9, 4.4e6, 78.8, 118.1], 'BSB 각주의 미터법 값 읽기');
+
+console.log(`Units unit: ${checks} checks PASS (표시 ${total}개)`);
