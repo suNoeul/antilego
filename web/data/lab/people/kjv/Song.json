@@ -1,0 +1,11 @@
+{"book":"Song","version":"kjv",
+"marks":{
+"1":[[1,28,35,0],[5,95,102,0]],
+"3":[[7,25,32,0],[9,5,12,0],[11,50,57,0]],
+"4":[[4,30,35,1]],
+"8":[[11,0,7,0],[12,50,57,0]]},
+"people":[
+{"id":"H8010","sex":"M","names":{"Solomon":"솔로몬","Jedidiah":"여디디야"},"first":"2Sam.5.14","father":"David","mother":"Bath-shua"},
+{"id":"H1732","sex":"M","names":{"David":"다윗"},"first":"Ruth.4.17","father":"Jesse"}],
+"others":[
+]}

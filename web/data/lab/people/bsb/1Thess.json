@@ -1,0 +1,11 @@
+{"book":"1Thess","version":"bsb",
+"marks":{
+"1":[[1,0,4,0],[1,6,14,1],[1,20,27,2]],
+"2":[[18,39,43,0]],
+"3":[[2,8,15,2],[6,14,21,2]]},
+"people":[
+{"id":"G3972G","sex":"M","names":{"Saul":"사울","Paul":"바울"},"first":"Acts.7.58"},
+{"id":"G4609","sex":"M","names":{"Silas":"실라","Silvanus":"실루아노"},"first":"Acts.15.22"},
+{"id":"G5095G","sex":"M","names":{"Timothy":"디모데"},"first":"Acts.16.1","mother":"Eunice"}],
+"others":[
+]}

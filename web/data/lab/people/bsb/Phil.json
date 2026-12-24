@@ -1,0 +1,14 @@
+{"book":"Phil","version":"bsb",
+"marks":{
+"1":[[1,0,4,0],[1,9,16,1]],
+"2":[[19,37,44,1],[22,13,20,1],[25,47,59,2]],
+"4":[[2,7,13,3],[2,18,26,4],[3,112,119,5],[18,69,81,2]]},
+"people":[
+{"id":"G3972G","sex":"M","names":{"Saul":"사울","Paul":"바울"},"first":"Acts.7.58"},
+{"id":"G5095G","sex":"M","names":{"Timothy":"디모데"},"first":"Acts.16.1","mother":"Eunice"},
+{"id":"G1891","sex":"M","names":{"Epaphroditus":"에바브로디도"},"first":"Phil.2.25"},
+{"id":"G2136","sex":"F","names":{"Euodia":"유오디아"},"first":"Phil.4.2"},
+{"id":"G4941","sex":"F","names":{"Syntyche":"순두게"},"first":"Phil.4.2"},
+{"id":"G2815","sex":"M","names":{"Clement":"글레멘드"},"first":"Phil.4.3"}],
+"others":[
+]}

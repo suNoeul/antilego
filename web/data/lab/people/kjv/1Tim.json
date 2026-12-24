@@ -1,0 +1,17 @@
+{"book":"1Tim","version":"kjv",
+"marks":{
+"1":[[1,0,4,0],[2,5,12,1],[18,36,43,1],[20,11,20,2],[20,25,34,3]],
+"2":[[13,4,8,4],[13,32,35,5],[14,4,8,4]],
+"6":[[13,103,117,6],[20,2,9,1]]},
+"people":[
+{"id":"G3972G","sex":"M","names":{"Saul":"사울","Paul":"바울"},"first":"Acts.7.58"},
+{"id":"G5095G","sex":"M","names":{"Timotheus":"디모데","Timothy":"디모데"},"first":"Acts.16.1","mother":"Eunice"},
+{"id":"G5211","sex":"M","names":{"Hymenaeus":"후메내오"},"first":"1Tim.1.20"},
+{"id":"G0223J","sex":"M","names":{"Alexander":"알렉산더"},"first":"1Tim.1.20","same":{"Alexander":[3,[0,1,2]]}},
+{"id":"H0121G","sex":"M","names":{"Adam":"아담"},"first":"Gen.2.19"},
+{"id":"H2332","sex":"F","names":{"Eve":"하와"},"first":"Gen.3.20"},
+{"id":"G4091","sex":"M","names":{"Pontius Pilate":"본디오 빌라도","Pilate":"빌라도"},"first":"Matt.27.2"}],
+"others":[
+["M",null,null,"Acts.19.33"],
+["M","Simon",null,"Mark.15.21"],
+["M",null,null,"Acts.4.6"]]}

@@ -1,7 +1,8 @@
 // 인물 자료 검사 (브라우저 없음). TIPNR 원본 없이, 저장소에 있는 파일만으로 확인한다.
 //   data/derived/people.ko.json            자동 연결 + 오버라이드 결과 (link_ko.py)
 //   data/derived/people.ko.overrides.json  본문을 읽고 고친 것. 항목마다 근거 구절이 있다
-//   web/data/lab/people/krv/<책>.json      화면이 읽는 자료 (build_web.py)
+//   data/derived/people.en.json            같은 인물을 KJV·BSB의 같은 절로 옮긴 것 (link_en.py)
+//   web/data/lab/people/<역본>/<책>.json   화면이 읽는 자료 (build_web.py)
 import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -119,17 +120,41 @@ const ko = await load('data/derived/people.ko.json');
     '부모로 적힌 사람도 모두 인물 자료에 있다');
 }
 
-// ---------------------------------------------------------------- 3. 화면 자료
-{
-  const dir = 'web/data/lab/people/krv/', books = (await load('web/data/index.json')).books.map(b => b.id);
+// ---------------------------------------------------------------- 3. 영어 역본
+const en = await load('data/derived/people.en.json');
+for (const ver of ['kjv', 'bsb']) {
+  const text = [], place = [], moved = [];
+  let total = 0;
+  for (const [key, marks] of Object.entries(en[ver])) {
+    const verses = await chapter(ver, key);
+    let last = null;
+    for (const [v, s, e, pid] of marks) {
+      total++;
+      const verse = verses.get(v), word = verse?.text.slice(s, e), at = `${key}.${v} "${word}" ${pid}`;
+      // 낱말 하나를 통째로 잡고, 대문자로 시작하는 이름이어야 한다. TIPNR의 베드로 이름꼴에는 "he"가 들어 있다.
+      if (!word || !/^[A-Z][A-Za-z’' -]*$/.test(word) || /[A-Za-z-]/.test((verse.text[s - 1] || ' ') + (verse.text[e] || ' '))
+        || /^(He|She|Jesus|Christ|Lord|LORD|God)$/.test(word) || /ites?$/.test(word)) text.push(at);
+      if ((verse?.mentions || []).some(m => s < m.e && m.s < e) || (last && last[0] === v && s < last[2])) place.push(at);
+      if (!ko.marks[key]?.some(m => m[0] === v && m[3] === pid)) moved.push(at);
+      last = [v, s, e];
+    }
+  }
+  none(text, `${ver.toUpperCase()} 표시 ${total.toLocaleString()}곳이 모두 온전한 이름이다`);
+  none(place, `${ver.toUpperCase()} 표시는 지명이나 다른 표시와 겹치지 않는다`);
+  none(moved, `${ver.toUpperCase()} 인물은 모두 개역한글의 같은 절에 있는 인물이다`);
+}
+
+// ---------------------------------------------------------------- 4. 화면 자료
+for (const [ver, source] of [['krv', ko.marks], ['kjv', en.kjv], ['bsb', en.bsb]]) {
+  const V = ver.toUpperCase(), dir = `web/data/lab/people/${ver}/`, books = (await load('web/data/index.json')).books.map(b => b.id);
   const files = (await readdir(root + dir)).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5));
-  check(JSON.stringify([...files].sort()) === JSON.stringify([...books].sort()), `성경 ${books.length}권마다 화면 자료가 하나씩 있다`, files.length);
+  check(JSON.stringify([...files].sort()) === JSON.stringify([...books].sort()), `${V}: 성경 ${books.length}권마다 화면 자료가 하나씩 있다`, files.length);
 
   // 사람마다: 표기 → 그 표기로 나온 절들. 연결 결과에서 직접 센다.
   const where = new Map(), order = new Map(books.map((b, i) => [b, i]));
-  const keys = Object.keys(ko.marks).map(k => k.split('.')).sort((a, b) => order.get(a[0]) - order.get(b[0]) || a[1] - b[1]);
-  for (const [book, ch] of keys) for (const [v, s, e, id] of ko.marks[`${book}.${ch}`]) {
-    const word = (await chapter('krv', `${book}.${ch}`)).get(v).text.slice(s, e);
+  const keys = Object.keys(source).map(k => k.split('.')).sort((a, b) => order.get(a[0]) - order.get(b[0]) || a[1] - b[1]);
+  for (const [book, ch] of keys) for (const [v, s, e, id] of source[`${book}.${ch}`]) {
+    const word = (await chapter(ver, `${book}.${ch}`)).get(v).text.slice(s, e);
     if (!where.has(id)) where.set(id, new Map());
     const own = where.get(id);
     if (!own.has(word)) own.set(word, []);
@@ -144,17 +169,19 @@ const ko = await load('data/derived/people.ko.json');
   for (const book of files) {
     const raw = await readFile(root + dir + book + '.json', 'utf8'), web = JSON.parse(raw);
     bytes += Buffer.byteLength(raw); sizes.push(Buffer.byteLength(raw));
-    const mine = Object.fromEntries(Object.entries(ko.marks).filter(([k]) => k.split('.')[0] === book));
+    const mine = Object.fromEntries(Object.entries(source).filter(([k]) => k.split('.')[0] === book));
     const back = Object.fromEntries(Object.entries(web.marks).map(([ch, ms]) => [`${book}.${ch}`, ms.map(([v, s, e, n]) => [v, s, e, web.people[n]?.id])]));
     for (const k of new Set([...Object.keys(mine), ...Object.keys(back)]))
       if (JSON.stringify(mine[k]?.map(m => m.slice(0, 4))) !== JSON.stringify(back[k])) marks.push(k);
     for (const p of web.people) {
       const own = where.get(p.id), src = ko.people[p.id], at = `${book} ${p.id}`;
       if (!own || !src || p.sex !== src.sex || JSON.stringify(Object.keys(p.names).sort()) !== JSON.stringify([...own.keys()].sort())
-        || Object.entries(p.names).some(([w, en]) => !src.names.find(n => n.ko === w)?.en.includes(en))) { persons.push(at); continue; }
+        || Object.entries(p.names).some(([w, other]) => ver === 'krv' ? !src.names.find(n => n.ko === w)?.en.includes(other)
+          : !src.names.some(n => n.ko === other))) { persons.push(at); continue; }
       if (p.first !== [...own.values()].flat().sort(bookOrder)[0]) firsts.push(`${at} ${p.first}`);
       for (const w of ['father', 'mother'])
-        if (Boolean(p[w]) !== Boolean(src[w]) || (p[w] && !where.get(src[w])?.has(p[w]))) parents.push(`${at} ${w} ${p[w]}`);
+        // 부모가 그 역본에 한 번도 표시되지 않았으면 부모 줄을 비운다
+        if (Boolean(p[w]) !== Boolean(src[w] && where.has(src[w])) || (p[w] && !where.get(src[w])?.has(p[w]))) parents.push(`${at} ${w} ${p[w]}`);
       for (const w of own.keys()) {
         if (!own.get(w).some(r => r.startsWith(book + '.'))) continue;
         const others = holders.get(w).filter(q => q !== p.id), said = p.same?.[w];
@@ -164,13 +191,13 @@ const ko = await load('data/derived/people.ko.json');
       }
     }
   }
-  none(marks, '화면 자료의 표시 위치와 인물이 연결 결과와 같다');
-  none(persons, '카드의 이름·영어 이름·성별이 연결 결과와 같다');
-  none(firsts, '처음 나오는 곳은 그 사람이 맨 먼저 표시된 절이다');
-  none(parents, '카드의 부모 이름은 그 부모가 실제로 쓰는 표기다');
-  none(sames, '이름이 같은 사람의 수와, 그 이름이 적힌 절이 맞다');
+  none(marks, V + ': 화면 자료의 표시 위치와 인물이 연결 결과와 같다');
+  none(persons, V + ': 카드의 이름·영어 이름·성별이 연결 결과와 같다');
+  none(firsts, V + ': 처음 나오는 곳은 그 사람이 맨 먼저 표시된 절이다');
+  none(parents, V + ': 카드의 부모 이름은 그 부모가 실제로 쓰는 표기다');
+  none(sames, V + ': 이름이 같은 사람의 수와, 그 이름이 적힌 절이 맞다');
   const kb = n => Math.round(n / 1024);
-  check(bytes < 1024 * 1024 && Math.max(...sizes) < 256 * 1024, `크기: 모두 ${kb(bytes)} KB, 가장 큰 책 ${kb(Math.max(...sizes))} KB (1 MB, 256 KB 아래)`);
+  check(bytes < 1024 * 1024 && Math.max(...sizes) < 256 * 1024, `${V} 크기: 모두 ${kb(bytes)} KB, 가장 큰 책 ${kb(Math.max(...sizes))} KB (1 MB, 256 KB 아래)`);
 }
 
 console.log(`People unit: ${count - failures.length}/${count} PASS`);

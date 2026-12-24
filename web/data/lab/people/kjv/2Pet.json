@@ -1,0 +1,14 @@
+{"book":"2Pet","version":"kjv",
+"marks":{
+"1":[[1,0,11,0]],
+"2":[[5,40,44,1],[7,19,22,2],[15,77,83,3],[15,95,100,4]],
+"3":[[15,89,93,5]]},
+"people":[
+{"id":"G4074G","sex":"M","names":{"Simon":"시몬","Peter":"베드로","Simon Peter":"시몬 베드로","Cephas":"게바","Simeon":"시므온"},"first":"Matt.4.18","father":"Jona"},
+{"id":"H5146","sex":"M","names":{"Noah":"노아","Noe":"노아"},"first":"Gen.5.29","father":"Lamech","same":{"Noah":[1,[0]]}},
+{"id":"H3876G","sex":"M","names":{"Lot":"롯"},"first":"Gen.11.27","father":"Haran"},
+{"id":"H1109A","sex":"M","names":{"Balaam":"발람"},"first":"Num.22.5","father":"Bosor"},
+{"id":"H1160H","sex":"M","names":{"Beor":"브올","Bosor":"브올"},"first":"Num.22.5"},
+{"id":"G3972G","sex":"M","names":{"Saul":"사울","Paul":"바울"},"first":"Acts.7.58"}],
+"others":[
+["F","Zelophehad",null,"Num.26.33"]]}

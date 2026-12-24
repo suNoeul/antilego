@@ -1,0 +1,10 @@
+{"book":"Eph","version":"bsb",
+"marks":{
+"1":[[1,0,4,0]],
+"3":[[1,19,23,0]],
+"6":[[21,0,8,1]]},
+"people":[
+{"id":"G3972G","sex":"M","names":{"Saul":"사울","Paul":"바울"},"first":"Acts.7.58"},
+{"id":"G5190","sex":"M","names":{"Tychicus":"두기고"},"first":"Acts.20.4"}],
+"others":[
+]}

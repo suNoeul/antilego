@@ -1,0 +1,11 @@
+{"book":"3John","version":"bsb",
+"marks":{
+"1":[[1,26,31,0],[9,45,55,1],[12,0,9,2]]},
+"people":[
+{"id":"G1050J","sex":"M","names":{"Gaius":"가이오"},"first":"3John.1.1","same":{"Gaius":[3,[0,1,2]]}},
+{"id":"G1361","sex":"M","names":{"Diotrephes":"디오드레베"},"first":"3John.1.9"},
+{"id":"G1216","sex":"M","names":{"Demetrius":"데메드리오"},"first":"Acts.19.24"}],
+"others":[
+["M",null,null,"Rom.16.23"],
+["M",null,null,"Acts.19.29"],
+["M",null,null,"Acts.20.4"]]}

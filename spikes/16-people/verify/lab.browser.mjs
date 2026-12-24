@@ -82,7 +82,7 @@ try {
   let at = await rect('.person-card'), from = await rect('[data-t]');
   check('카드가 누른 이름 바로 곁에 열리고 화면 안에 있다', Math.min(Math.abs(at.top - from.bottom), Math.abs(from.top - at.bottom)) <= 8
     && at.left <= from.left + 1 && at.right > from.left && at.top >= 48 && at.bottom <= 860, { at, from });
-  const texts = ['.person[aria-expanded="false"]', '.person[aria-expanded="true"]', '.person-facts dt', '.person-ref[aria-current]', '.person-ref:not([aria-current])', '.person-en', '.person-child'];
+  const texts = ['.person[aria-expanded="false"]', '.person[aria-expanded="true"]', '.person-facts dt', '.person-ref[aria-current]', '.person-ref:not([aria-current])', '.person-alt', '.person-child'];
   const contrasts = async () => { const out = {}; for (const t of texts) out[t] = await contrast(t); return out; };
   const light = await contrasts();
   check('밝은 화면에서 이름과 카드 글자의 대비가 4.5 이상이다', Math.min(...Object.values(light)) >= 4.5, light);
@@ -188,9 +188,21 @@ try {
   await metrics(c, { width: 1280, height: 860 }); await load('#Judg.6');
   await js(`window.__antilego.setVersion('kjv'); return 1`);
   await until(`return document.querySelector('.verse[data-v="11"]')?.textContent.includes('Gideon')`); await sleep(200);
-  check('영어 역본에서는 인물 표시가 없다', await js(`return document.querySelectorAll('.person').length`) === 0);
+  await until(`return document.querySelectorAll('.person').length`);
+  const kjv = JSON.parse(await readFile(new URL('../../../web/data/kjv/books/Judg/6.json', import.meta.url)));
+  check('KJV에서도 본문 글자는 그대로이고 이름이 지명과 겹치지 않는다', JSON.stringify(await js(`return [...document.querySelectorAll('.verse')].map(p => [...p.childNodes].filter(x => !x.classList?.contains('vnum')).map(x => x.textContent).join(''))`)) === JSON.stringify(kjv.verses.map(v => v.text))
+    && await js(`return document.querySelectorAll('.person').length > 15 && !document.querySelector('.place .person, .person .place')`));
+  card = await press(11, 'Joash');
+  check('KJV 카드는 본문의 영어 표기를 쓰고 한글 이름을 옆에 적는다', /^× Joash 요아스 처음 나오는 곳 이 절/.test(card || '') && card.includes('다른 Joash: Ahaziah의 아들(왕하 11:2)'), card);
+  await key(c, 'Escape');
+  await js(`window.__antilego.setVersion('bsb'); return 1`);
+  await until(`return document.querySelector('.verse[data-v="11"]')?.textContent.includes('threshing wheat in a winepress') && document.querySelectorAll('.person').length`);
+  card = await press(11, 'Gideon');
+  check('BSB에서도 카드가 열린다', /^× Gideon 기드온 Joash의 아들 다른 이름 Jerubbaal/.test(card || ''), card);
+  await shot(c, 'light-bsb.png');
+  await key(c, 'Escape');
   await js(`window.__antilego.setVersion('krv'); return 1`);
-  check('개역한글로 돌아오면 다시 표시한다', (await until(`return document.querySelectorAll('.person').length`)) === n);
+  check('개역한글로 돌아오면 다시 표시한다', (await until(`return [...document.querySelectorAll('.person')].some(w => w.textContent === '기드온') && document.querySelectorAll('.person').length`)) === n);
   quiet = true;
   await mockFetch(c, '*data/lab/people/krv/Ruth.json*', () => ({ status: 500, body: '{}' }));
   await js(`window.__antilego.go('Ruth', 1); return 1`);

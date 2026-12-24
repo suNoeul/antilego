@@ -1,0 +1,24 @@
+{"book":"Gal","version":"bsb",
+"marks":{
+"1":[[1,0,4,0],[18,63,69,1],[19,44,49,2]],
+"2":[[1,66,74,3],[1,83,88,4],[3,13,18,4],[7,103,108,1],[8,31,36,1],[9,49,54,2],[9,56,62,1],[9,68,72,5],[9,113,121,3],[11,5,11,1],[12,33,38,2],[13,76,84,3],[14,86,92,1]],
+"3":[[6,10,17,6],[7,56,63,6],[8,95,102,6],[9,47,54,6],[14,54,61,6],[16,28,35,6],[18,112,119,6],[29,42,49,6]],
+"4":[[22,23,30,6],[24,150,155,7],[25,4,9,7],[28,24,29,8]],
+"5":[[2,16,20,0]]},
+"people":[
+{"id":"G3972G","sex":"M","names":{"Saul":"사울","Paul":"바울"},"first":"Acts.7.58"},
+{"id":"G4074G","sex":"M","names":{"Simon":"시몬","Peter":"베드로","Simon Peter":"시몬 베드로","Cephas":"게바"},"first":"Matt.4.18","father":"John"},
+{"id":"G2385I","sex":"M","names":{"James":"야고보"},"first":"Matt.13.55","same":{"James":[3,[0,1,2]]}},
+{"id":"G0921G","sex":"M","names":{"Joseph":"요셉","Barnabas":"바나바"},"first":"Acts.4.36"},
+{"id":"G5103","sex":"M","names":{"Titus":"디도"},"first":"2Cor.2.13"},
+{"id":"G2491H","sex":"M","names":{"John":"요한"},"first":"Matt.4.21","father":"Zebedee","same":{"John":[4,[3,4,5]]}},
+{"id":"H0085","sex":"M","names":{"Abram":"아브람","Abraham":"아브라함"},"first":"Gen.11.26","father":"Terah"},
+{"id":"H1904","sex":"F","names":{"Hagar":"하갈"},"first":"Gen.16.1"},
+{"id":"H3327","sex":"M","names":{"Isaac":"이삭"},"first":"Gen.17.19","father":"Abraham","mother":"Sarai"}],
+"others":[
+["M","Zebedee",null,"Matt.4.21"],
+["M","Alphaeus",null,"Matt.10.3"],
+["M",null,null,"Luke.6.16"],
+["M","Zechariah","Elizabeth","Matt.3.1"],
+["M",null,"Mary","Acts.12.12"],
+["M",null,null,"John.1.42"]]}

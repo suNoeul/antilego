@@ -1,0 +1,14 @@
+{"book":"Mal","version":"bsb",
+"marks":{
+"1":[[1,61,68,0],[2,87,92,1],[2,129,134,1]],
+"4":[[4,32,37,2],[5,24,30,3]]},
+"people":[
+{"id":"H4401","sex":"M","names":{"Malachi":"말라기"},"first":"Mal.1.1"},
+{"id":"H3478","sex":"M","names":{"Jacob":"야곱","Israel":"이스라엘"},"first":"Gen.25.26","father":"Isaac","mother":"Rebekah","same":{"Jacob":[1,[0]]}},
+{"id":"H4872","sex":"M","names":{"Moses":"모세"},"first":"Exod.2.10","father":"Amram","mother":"Jochebed"},
+{"id":"H0452G","sex":"M","names":{"Elijah":"엘리야"},"first":"1Kgs.17.1","same":{"Elijah":[3,[1,2,3]]}}],
+"others":[
+["M",null,null,"Matt.1.15"],
+["M","Jeroham",null,"1Chr.8.27"],
+["M",null,null,"Ezra.10.21"],
+["M",null,null,"Ezra.10.26"]]}
