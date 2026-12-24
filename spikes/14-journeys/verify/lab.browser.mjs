@@ -1,6 +1,6 @@
 // 여정 따라 읽기 브라우저 검사. 외부망 없이 돈다(간단 지도). 전용 Chrome은 run.mjs 가 띄운다.
 import { readFileSync } from 'node:fs';
-import { connect, evalJs, sleep, clickSel, metrics, mockFetch, clearMocks, key } from '../../09-a11y-esv/verify/cdp.mjs';
+import { connect, evalJs, sleep, clickSel, metrics, mockFetch, clearMocks, key, shot } from '../../09-a11y-esv/verify/cdp.mjs';
 const ORIGIN = process.env.WEB_ORIGIN || 'http://127.0.0.1:8772';
 const data = id => JSON.parse(readFileSync(new URL(`../../../web/data/lab/journey/${id}.json`, import.meta.url), 'utf8'));
 const index = data('index');
@@ -17,7 +17,7 @@ const go = async path => {
   await c.send('Page.navigate', { url: ORIGIN + path.replace('#', `&n=${++loads}#`) });
   await until('window.__antilego?.state.data && document.querySelectorAll("#verses .verse").length', path);
 };
-const ready = () => until('window.__labJourney?.J.ready', '여정 목록 준비');
+const ready = () => until('window.__labJourney?.J.ready && __labJourney.J.hooks.start', '여정 목록·지도 준비');
 // 장면 n(0부터)에 도착했는가: 장·절 표시·대기 상태까지 본다.
 const arrived = (j, n) => {
   const [book, ch, v] = j.scenes[n].ref;
@@ -29,8 +29,10 @@ const shown = sel => js(`const e = document.querySelector(${JSON.stringify(sel)}
 
 await c.send('Runtime.enable');
 try {
+  await metrics(c, { width: 1280, height: 800, mobile: false });
   await js('localStorage.clear()').catch(() => {});
   const samson = data('samson');
+  const light = () => js('if (document.documentElement.dataset.theme !== "light") document.getElementById("btn-theme").click()');
 
   // 1) 표시가 없으면 여정 파일을 요청하지 않고 기존 삼손 진입점이 그대로다.
   let mark = c.events.length;
@@ -39,20 +41,33 @@ try {
   check(await shown('#story-entry') && !(await js('return document.getElementById("journey-entries")')), '표시가 없으면 기존 삼손 진입점 그대로');
 
   // 2) 진입점 → 장면 이동 → 읽던 곳으로
-  await go('/?map=simple&lab=journey#Judg.14'); await ready();
+  await go('/?map=simple&lab=journey#Judg.14'); await ready(); await light();
   check(!(await shown('#story-entry')), '여정이 켜지면 기존 진입점은 숨김');
   check(await js('const b = document.querySelectorAll("#journey-entries button"); return b.length === 1 && b[0].textContent.includes("삼손 이야기") && b[0].textContent.includes("8장면 따라 읽기")'), '삼손 장에 진입점 하나');
   await clickSel(c, '#journey-entries button'); await arrived(samson, 2);
   check(await text('.journey-block .context-eyebrow') === '삼손 이야기 · 3 / 8', '읽던 장의 첫 장면에서 시작 (3 / 8)');
   check(await text('.journey-block .story-title') === samson.scenes[2].title, '장면 제목');
-  check(await js(`const q = document.querySelector(".journey-quote").textContent.replace(/[“”…]/g, "").trim();
+  check(await js(`const q = document.querySelector(".journey-quote").textContent.replace(/[“”…\u00a0]/g, "").trim();
     return document.querySelector(".journey-verse").textContent.includes(q)`), '인용문이 화면의 근거 절 본문 그대로');
   check(await js('return !document.querySelector(".journey-cite")'), '개역한글로 읽을 때는 역본 꼬리표 없음');
   check(await js('const r = document.getElementById("reading-return"); return !r.hidden && r.textContent.includes("사사기 14장")'), '읽던 곳으로 버튼');
   await until('document.activeElement?.classList.contains("story-ref")', '시작 뒤 초점');
   check(await js('return document.querySelectorAll("#journey-entries button").length === 0 && document.activeElement?.classList.contains("story-ref")'), '진행 중에는 진입점을 숨기고 초점은 조작부로');
   check(await js('return document.getElementById("story-block").getAttribute("aria-label") === "삼손 이야기" && __antilego.state.open'), '이야기 자리 이름과 지도 패널 열림');
+  // 지도: 읽는 순서. 위치가 확정되지 않은 딤나·레히는 표시가 없고, 기본 지명 점은 숨긴다.
+  await until('document.querySelectorAll("#map-wrap .journey-mark").length', '지도 표시');
+  check(await js(`const marks = [...document.querySelectorAll("#map-wrap > .journey-layer .journey-mark")].map(m => m.dataset.place);
+    return marks.join() === "a08174b,ab3fd96,ac87d4c,a339971,aa8edd2" && document.querySelectorAll(".journey-leg").length === 5`), '지도: 위치가 확정된 다섯 곳과 순서 선 다섯');
+  check(await js(`const dots = [...document.querySelectorAll("#map circle[data-place]")];
+    return dots.length > 0 && dots.every(d => getComputedStyle(d).display === "none") && !document.querySelector("#map .journey-leg, #map .journey-route")`), '지도: 여정 중에는 기본 지명 점을 숨기고 기본 지도 안에는 아무것도 넣지 않음');
+  check(await text('.journey-note') === '위치가 확정되지 않아 지도에 표시하지 않습니다.' && await js('return !document.querySelector(".journey-mark.is-current")'), '위치 미확정 장면: 안내문, 지금 표시 없음');
+  check((await text('.journey-block .story-limit')).includes('선은 읽는 순서입니다. 실제 경로가 아닙니다.') && await text('#map-wrap .journey-badge') === '선은 읽는 순서 · 실제 경로 아님', '선이 읽는 순서임을 화면에 적음');
   await js('document.querySelector(".journey-next").focus()'); await key(c, 'Enter'); await arrived(samson, 3);
+  await until('document.querySelector(\'.journey-mark[data-place="ac87d4c"]\')?.classList.contains("is-current")', '지금 표시');
+  check(await js(`const m = document.querySelector('.journey-mark[data-place="ac87d4c"]'), b = document.getElementById("map").getBoundingClientRect(), r = m.getBoundingClientRect();
+    return m.textContent === "4" && r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom
+      && document.querySelectorAll(".journey-leg.is-passed").length === 2 && document.querySelectorAll(".journey-mark.is-passed").length === 2`), '지도: 지금 장면 표시가 지도 안에 있고 지나온 선·표시가 구분됨');
+  await shot(c, 'journey-samson-light.png');
   check(await js('return location.hash === "#Judg.14/ac87d4c" && document.activeElement?.classList.contains("journey-next")'), '키보드로 다음 장면, 초점 유지');
   check(await js(`const s = [...document.querySelectorAll(".journey-steps i")].map(i => i.className).join(",");
     return s === "is-passed,is-passed,is-passed,is-current,,,," && document.querySelectorAll(".journey-scene.is-passed").length === 3
@@ -65,9 +80,16 @@ try {
   await clickSel(c, '.journey-prev'); await arrived(samson, 6);
   await js('document.querySelector(".journey-list").open = true'); await clickSel(c, '.journey-scene'); await arrived(samson, 0);
   check(await js('return __antilego.state.book === "Judg" && __antilego.state.ch === 13'), '장면 목록에서 첫 장면으로');
+  await js('__labJourney.step(1)'); await arrived(samson, 1);
+  check(await text('.journey-note') === '넓은 곳의 이름입니다. 지도의 표시는 대표 위치입니다.'
+    && await js('return document.querySelector(\'.journey-mark[data-place="ab3fd96"]\').classList.contains("is-area")'), '넓은 곳: 대표 위치 안내와 표시');
+  await js('document.querySelector(\'.journey-mark[data-place="aa8edd2"]\').click()'); await arrived(samson, 6);
+  check(await js('return document.querySelector(\'.journey-mark[data-place="a08174b"]\').textContent === "1·8"'), '지도 표시를 눌러 그 장면으로, 같은 곳의 번호는 한 표시에');
   await clickSel(c, '#reading-return');
   await until('!__labJourney.J.active && __antilego.state.data?.chapter === 14 && document.getElementById("reading-return").hidden', '읽던 곳으로 복귀');
   check(await js('return document.getElementById("story-block").hidden && !document.querySelector(".journey-verse") && document.querySelectorAll("#journey-entries button").length === 1'), '복귀 뒤 여정 정리, 진입점 복원');
+  check(await js(`const dots = [...document.querySelectorAll("#map circle[data-place]")];
+    return !document.querySelector(".journey-layer, .journey-badge") && dots.length > 0 && dots.every(d => getComputedStyle(d).display !== "none")`), '복귀 뒤 지도 표시를 걷고 기본 지명 점 복원');
   check(!(await shown('#story-entry')) && await js('return !document.documentElement.classList.contains("journey-on")'), '복귀 뒤에도 기존 진입점은 숨김');
 
   // 3) 다른 장으로 직접 옮기면 여정이 끝난다. 끝내기는 그 자리에 머문다.
@@ -119,6 +141,7 @@ try {
   check(await js(`const p = document.getElementById("panel").getBoundingClientRect(), k = document.querySelector(".story-controls").getBoundingClientRect(),
     m = document.getElementById("map").getBoundingClientRect(); return k.top >= p.top && k.bottom <= innerHeight && m.height >= 120 && m.top < innerHeight`), '모바일: 조작부와 지도가 시트 안에 보임');
   check(await js('const v = document.querySelector(".journey-verse").getBoundingClientRect(); return v.top >= 40 && v.bottom <= document.getElementById("panel").getBoundingClientRect().top + 4'), '모바일: 근거 절이 시트 위 본문에 보임');
+  await shot(c, 'journey-rome-mobile.png');
   await metrics(c, { width: 1280, height: 800, mobile: false });
 
   // 6) 목록을 못 받으면 기존 삼손 데모가 그대로 남는다.

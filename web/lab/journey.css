@@ -32,3 +32,38 @@ html.journey-ready #story-entry { display: none !important; }
 /* 지금 장면의 근거 절. 글자는 건드리지 않고 왼쪽에 가는 선만 둔다. */
 .verse.journey-verse { background: var(--hl-soft); box-shadow: -8px 0 0 var(--hl-soft), -11px 0 0 var(--accent); border-radius: 2px; }
 @media (pointer: coarse) { .journey-scene { min-height: 36px; } }
+
+/* --- 지도: 읽는 순서 (web/lab/journey/map.js) --- */
+/* 여정 중에는 기본 지명 점·이름표·연결선을 숨기고 여정의 표시만 보인다. 위치 미확정인 곳의 점이 남지 않게 한다. */
+html.journey-on #map > line, html.journey-on #map > circle[data-place], html.journey-on #map > text:not([class]) { display: none; }
+html.journey-on .terrain-label:not(.is-region) { display: none !important; }
+.journey-layer { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; font-family: var(--sans); }
+.journey-layer[hidden] { display: none; }
+.journey-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* 길처럼 보이지 않게: 둥근 점선의 완만한 호. */
+.journey-leg { fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: .1 5.6; opacity: .75; }
+.journey-leg.is-passed { stroke: var(--accent); opacity: .95; }
+.journey-arrow { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+.journey-arrow.is-passed { stroke: var(--accent); }
+.journey-mark {
+  position: absolute; left: 0; top: 0; height: 18px; padding: 0; border-radius: 9px; pointer-events: auto; cursor: pointer;
+  border: 1.5px solid var(--dot-dim); background: var(--panel-bg); color: var(--muted);
+  font: 600 10.5px/15px var(--sans); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap;
+}
+.journey-mark.is-passed { border-color: var(--accent); color: var(--accent); }
+.journey-mark.is-current { border-color: var(--accent); background: var(--accent); color: var(--panel-bg); box-shadow: 0 0 0 3px var(--hl); z-index: 1; }
+/* 넓은 곳(지역·섬·골짜기)의 대표 위치: 둘레에 점선 고리. 실제 범위를 뜻하지 않는다. */
+.journey-mark.is-area::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: calc(100% + 12px); height: 30px; transform: translate(-50%, -50%);
+  border: 1px dashed var(--label-dim); border-radius: 15px; opacity: .7; pointer-events: none;
+}
+.journey-label {
+  position: absolute; left: 0; top: 0; height: 16px; padding: 0 5px; border-radius: 4px; white-space: nowrap;
+  background: var(--panel-bg); color: var(--label); font: 11px/16px var(--sans); box-shadow: 0 1px 4px rgba(30, 25, 15, .08); opacity: .92;
+}
+.journey-label.is-current { font-weight: 700; opacity: 1; z-index: 1; }
+.journey-badge {
+  position: absolute; left: 6px; top: 6px; z-index: 2; padding: 3px 7px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel-bg); color: var(--label-dim); font: 10px/1 var(--sans); letter-spacing: .02em; opacity: .92; pointer-events: none;
+}
+#era-badge:not([hidden]) ~ .journey-badge { top: 30px; }

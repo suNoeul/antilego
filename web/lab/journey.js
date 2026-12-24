@@ -24,7 +24,8 @@ export async function init(app, lab) {
   lab.css('journey.css');
   const html = document.documentElement;
   // active = { j: 여정, i: 지금 장면, block, parts, label }
-  const J = { ready: false, index: [], files: new Map(), active: null, pending: null, hooks: {} };
+  // hooks 는 지도 쪽(web/lab/journey/map.js)이 채운다. 못 불러와도 장면 이동은 그대로 동작한다.
+  const J = { ready: false, index: [], files: new Map(), active: null, pending: null, hooks: {}, WHY };
   const safe = fn => (...args) => { try { return fn(...args); } catch (e) { console.warn('[lab] journey', e); } };
   const bookAt = id => (state.index?.books || []).findIndex(b => b.id === id);
   const abbr = id => app.bookOf(id)?.abbr || id;
@@ -123,7 +124,7 @@ export async function init(app, lab) {
     parts.eyebrow.textContent = `${j.title} · ${i + 1} / ${n}`;
     parts.title.textContent = s.title;
     const lead = s.cut === 'lead' || s.cut === 'both', tail = s.cut === 'tail' || s.cut === 'both';
-    parts.quote.textContent = `“${lead ? '… ' : ''}${s.quote}${tail ? ' …' : ''}”`;
+    parts.quote.textContent = `“${lead ? '…\u00a0' : ''}${s.quote}${tail ? '\u00a0…' : ''}”`;
     // 인용문은 언제나 개역한글이다. 다른 역본을 읽는 중이면 그 사실을 적는다.
     if (app.curVer?.()?.id !== 'krv') parts.quote.append(el('span', 'journey-cite', '개역한글'));
     const notes = [J.hooks.note?.(s), s.note].filter(Boolean);
@@ -141,6 +142,7 @@ export async function init(app, lab) {
     });
     parts.status.textContent = `${j.title} ${i + 1} / ${n} · ${s.title}`;
     app.relayout();
+    J.hooks.render?.(a);
   }
 
   function open(i) {
@@ -203,7 +205,10 @@ export async function init(app, lab) {
   });
   lab.on('chapter', () => { if (J.active) { render(); markVerse(); } });
 
-  window.__labJourney = { J, start, open, step, finish, load, WHY };
+  J.api = { open, render };
+  window.__labJourney = { J, start, open, step, finish, load };
+  import(lab.url('journey/map.js')).then(m => m.attach(app, lab, J))
+    .catch(e => console.warn('[lab] journey: 지도 표시를 불러오지 못했습니다.', e));
   // 목록을 받는 동안 읽기를 붙잡지 않는다. 실패하면 기존 삼손 데모가 그대로 남는다.
   app.getJSON('lab/journey/index.json').then(safe(data => {
     if (data?.schema !== 1 || !Array.isArray(data.journeys)) throw new Error('여정 목록 형식이 다릅니다.');
