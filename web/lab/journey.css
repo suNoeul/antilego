@@ -36,7 +36,8 @@ html.journey-ready #story-entry { display: none !important; }
 /* --- 지도: 읽는 순서 (web/lab/journey/map.js) --- */
 /* 여정 중에는 기본 지명 점·이름표·연결선을 숨기고 여정의 표시만 보인다. 위치 미확정인 곳의 점이 남지 않게 한다. */
 html.journey-on #map > line, html.journey-on #map > circle[data-place], html.journey-on #map > text:not([class]) { display: none; }
-html.journey-on .terrain-label:not(.is-region) { display: none !important; }
+/* 지형 지도의 기본 표지는 자리를 남긴 채 감춘다. 배경의 지역 이름이 그 자리를 피해 놓이도록 기본 배치 계산을 그대로 돌리기 위해서다. */
+html.journey-on .terrain-label:not(.is-region), html.journey-on .terrain-label:not(.is-region) * { visibility: hidden !important; }
 .journey-layer { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; font-family: var(--sans); }
 .journey-layer[hidden] { display: none; }
 .journey-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }

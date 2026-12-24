@@ -1,6 +1,6 @@
 // 여정의 "읽는 순서"를 지도 위에 얹는다 (Spike 14). 기본 지도 코드(map.js, terrain.js)는 고치지 않는다.
 // 지도 위에 따로 놓은 층 하나에 번호 표시와 점선 호를 그리고, 좌표는 지금 보이는 지도에서 구한다:
-// 간단 지도는 app.state.render.project, 지형 지도는 app.terrain.map.project.
+// 간단 지도는 app.state.render.project, 지형 지도는 app.terrain.map.project. 지형 지도에 소스나 레이어를 더하지 않는다.
 // 선은 장면을 읽는 순서일 뿐 실제 경로가 아니다. 위치가 확정되지 않은 장면(map: none)은 그리지 않는다.
 const SVG = 'http://www.w3.org/2000/svg';
 const AREA_NOTE = '넓은 곳의 이름입니다. 지도의 표시는 대표 위치입니다.';
@@ -40,7 +40,26 @@ export function buildView(journey, places) {
   return { stops, legs };
 }
 
+const RAD = Math.PI / 180;
+// 메르카토르 좌표(세계 전체가 0~1). y 는 남쪽으로 커진다.
+export const mercator = (lon, lat) => [lon / 360 + .5, .5 - Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2)) / (2 * Math.PI)];
+export const unmercator = (x, y) => [(x - .5) * 360, (2 * Math.atan(Math.exp((.5 - y) * 2 * Math.PI)) - Math.PI / 2) / RAD];
+
+// 지형 지도의 카메라에서 본 지면 위의 한 점: 화면 좌표와 깊이(화면 한가운데까지의 거리를 1 로 본 값).
+// 지도를 기울이면 화면 아래쪽 너머로 먼 곳은 카메라 뒤에 놓여 깊이가 0 이하가 된다. MapLibre 의 project 는 그런 곳을
+// 위아래가 뒤집힌 자리로 돌려주므로, 뒤에 있는지는 이 깊이로 가린다. 땅의 높낮이는 셈에 넣지 않는다.
+export function groundPoint(lon, lat, cam) {
+  const size = 512 * 2 ** cam.zoom, [x, y] = mercator(lon, lat), [cx, cy] = mercator(cam.lon, cam.lat);
+  const dx = (x - cx) * size, dy = (y - cy) * size, b = cam.bearing * RAD, p = cam.pitch * RAD;
+  const right = dx * Math.cos(b) + dy * Math.sin(b), ahead = dx * Math.sin(b) - dy * Math.cos(b);
+  const depth = 1 + ahead * Math.sin(p) / (cam.h / 2 / Math.tan(cam.fov * RAD / 2));
+  return { x: cam.w / 2 + right / depth, y: cam.h / 2 - ahead * Math.cos(p) / depth, depth };
+}
+
 const textWidth = (text, wide, narrow) => [...text].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x2e7f ? wide : narrow), 0);
+// 자리 후보에서 쓸 수 있는 첫 번째의 번호. 지난번 자리를 아직 쓸 수 있으면 그대로 둔다(지도가 움직이는 동안 이쪽저쪽으로 튀지 않게).
+const keep = (last, spots, ok) => (last >= 0 && spots[last] && ok(spots[last]) ? last : spots.findIndex(ok));
+const FRONT = .15;   // 깊이가 이보다 작으면 카메라 뒤(또는 바로 옆)로 본다.
 const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 const r1 = v => Math.round(v * 10) / 10;
 
@@ -49,26 +68,37 @@ export function attach(app, lab, J) {
   if (!host || !baseMap) return;
   const safe = fn => (...args) => { try { return fn(...args); } catch (e) { console.warn('[lab] journey map', e); } };
   let view = null, raf = 0, bound = null;
-  // 지형 지도의 장면 사이 이동(flyTerrain)은 실제 지형 타일로 검사하기 전이라 기본은 꺼 둔다 (spikes/14-journeys/HANDOFF.md 1번).
-  // 주소에 &journeyfly=1 을 붙이면 켜진다. 꺼져 있으면 지형 지도는 기본 동작(선택한 지명이 화면 밖일 때만 이동)을 따른다.
-  const TERRAIN_FLIGHT = new URLSearchParams(location.search).get('journeyfly') === '1';
 
-  const projector = () => {
-    if (app.terrainActive()) {
-      const m = app.terrain.map;
-      return (lon, lat) => { const p = m.project([lon, lat]); return [p.x, p.y]; };
-    }
-    return app.state.render?.project || null;
+  const cameraOf = m => {
+    const c = m.getCenter(), box = m.getContainer();
+    return { lon: c.lng, lat: c.lat, zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing(),
+      fov: m.getVerticalFieldOfView(), w: box.clientWidth, h: box.clientHeight };
   };
-  const schedule = () => { if (view && !raf) raf = requestAnimationFrame(safe(draw)); };
-  // 지형 지도는 움직일 때마다 render 를 낸다. 간단 지도는 다시 그릴 때마다 SVG 를 비우고 채운다.
+  // 지금 보이는 지도: 표시 층을 둘 곳, 크기, 좌표 계산.
+  // 지형 지도에서는 MapLibre 의 상자 안에 둔다. 번호 위에서 시작한 휠·끌기·두 손가락 조작이 지도에 그대로 전해지고,
+  // 지도 상자가 다른 자리로 옮겨져도(?lab=stage 의 큰 지도) 함께 따라간다.
+  function surface() {
+    if (!app.terrainActive()) {
+      const P = app.state.render?.project;
+      return P ? { layer: host, badge: host, W: host.clientWidth, H: host.clientHeight, at: P, depth: () => 1 } : null;
+    }
+    const m = app.terrain.map, cam = cameraOf(m);
+    return { layer: m.getCanvasContainer(), badge: m.getContainer().parentElement, W: cam.w, H: cam.h,
+      at: (lon, lat) => { const p = m.project([lon, lat]); return [p.x, p.y]; }, depth: (lon, lat) => groundPoint(lon, lat, cam).depth };
+  }
+  const drawNow = safe(draw);
+  const schedule = () => { if (view && !raf) raf = requestAnimationFrame(drawNow); };
+  // 지형 지도는 그릴 때마다 render 를 낸다. 그 자리에서 바로 그려야 표시가 지도보다 한 프레임 늦지 않는다.
+  // 간단 지도는 다시 그릴 때마다 SVG 를 비우고 채운다.
   function bind() {
     const m = app.terrainActive() ? app.terrain.map : null;
     if (m === bound) return;
+    const left = bound && !m;
     unbind();
-    if (m) { m.on('render', schedule); bound = m; }
+    if (m) { m.on('render', drawNow); bound = m; }
+    if (left) frame(null, true);   // 지형 지도를 끄면 간단 지도도 지금 장면에 맞춘다.
   }
-  function unbind() { try { bound?.off('render', schedule); } catch { /* 이미 사라진 지도 */ } bound = null; }
+  function unbind() { try { bound?.off('render', drawNow); } catch { /* 이미 사라진 지도 */ } bound = null; }
   const watcher = new MutationObserver(schedule);
 
   function start(a) {
@@ -76,6 +106,12 @@ export function attach(app, lab, J) {
     const data = buildView(a.j, app.state.places);
     const layer = document.createElement('div');
     layer.className = 'journey-layer'; layer.setAttribute('aria-hidden', 'true');
+    // 간단 지도는 SVG 가 휠을 직접 듣는다. 번호 위에서 굴린 휠도 넘겨준다.
+    layer.addEventListener('wheel', e => {
+      if (layer.parentNode !== host) return;
+      e.preventDefault();
+      baseMap.dispatchEvent(new WheelEvent('wheel', e));
+    }, { passive: false });
     const lines = document.createElementNS(SVG, 'svg'); lines.setAttribute('class', 'journey-lines');
     const path = cls => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('class', cls); lines.append(p); return p; };
     for (const leg of data.legs) { leg.line = path('journey-leg'); leg.arrow = path('journey-arrow'); }
@@ -114,22 +150,33 @@ export function attach(app, lab, J) {
   }
 
   function draw() {
-    raf = 0;
+    cancelAnimationFrame(raf); raf = 0;
     const a = J.active;
     if (!a || !view) return;
     bind();
-    const P = projector(), W = host.clientWidth, H = host.clientHeight;
-    if (!P || !W || !H || !app.state.open) { view.layer.hidden = true; return; }
+    const map = surface(), { W, H } = map || {};
+    if (!W || !H || !app.state.open) { view.layer.hidden = true; return; }
+    if (view.layer.parentNode !== map.layer) map.layer.append(view.layer);
+    if (view.badge.parentNode !== map.badge) map.badge.append(view.badge);
     view.layer.hidden = false;
     const cur = a.i, scene = a.j.scenes[cur];
-    const pts = view.stops.map(s => P(s.lon, s.lat));
+    const pts = view.stops.map(s => map.at(s.lon, s.lat)), depth = view.stops.map(s => map.depth(s.lon, s.lat));
     const curStop = scene.map === 'none' ? -1 : view.stops.findIndex(s => s.place === scene.place);
+    // 선의 끝점. 카메라 뒤에 놓인 곳이면 거기로 가는 길목에서 카메라 바로 앞의 자리를 쓴다(화면 밖이지만 방향은 맞다).
+    const tip = (k, other) => {
+      if (depth[k] >= FRONT) return pts[k];
+      if (depth[other] < FRONT) return null;
+      const t = (depth[other] - FRONT) / (depth[other] - depth[k]), o = view.stops[other], s = view.stops[k];
+      const p = mercator(o.lon, o.lat), q = mercator(s.lon, s.lat);
+      return map.at(...unmercator(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t));
+    };
 
     for (const leg of view.legs) {
-      const A = pts[leg.from], B = pts[leg.to];
+      const A = tip(leg.from, leg.to) || [NaN, NaN], B = tip(leg.to, leg.from) || [NaN, NaN];
       const dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy);
-      const near = p => p[0] > -W && p[0] < 2 * W && p[1] > -H && p[1] < 2 * H;
-      const ok = Number.isFinite(d) && d > 26 && (near(A) || near(B)), state = cur >= leg.at ? ' is-passed' : '';
+      // 지도를 지나가지 않는 선은 그리지 않는다. 너무 길게 확대된 선도 그리지 않는다(점선 계산이 무겁다).
+      const across = (p, q, size) => Math.max(p, q) > -50 && Math.min(p, q) < size + 50;
+      const ok = d > 26 && d < 12000 && across(A[0], B[0], W) && across(A[1], B[1], H), state = cur >= leg.at ? ' is-passed' : '';
       leg.line.setAttribute('class', 'journey-leg' + state);
       leg.arrow.setAttribute('class', 'journey-arrow' + state);
       leg.line.style.display = ok ? '' : 'none';
@@ -149,20 +196,25 @@ export function attach(app, lab, J) {
     const boxes = [[W - 196, H - 36, W, H], [0, 0, 150, 26]], marks = [];
     view.stops.forEach((s, k) => {
       let [x, y] = pts[k];
-      s.on = Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= W && y >= 0 && y <= H;
+      s.on = depth[k] >= FRONT && x >= 0 && x <= W && y >= 0 && y <= H;
       s.mark.style.display = s.on ? '' : 'none';
       if (!s.on) { s.label.style.display = 'none'; return; }
       // 가장자리에 걸친 표시는 잘리지 않게 안쪽으로 당긴다(표시 크기의 절반 이내). 선은 제자리를 잇는다.
       const edge = s.area ? 9 : 4, half = s.w / 2 + edge;
       x = Math.max(half, Math.min(W - half, x)); y = Math.max(9 + edge, Math.min(H - 9 - edge, y));
-      // 아주 가까운 곳들(소라·마하네단·소렉 골짜기)은 번호가 겹치지 않게 뒤의 것을 바로 옆이나 위아래의 빈 자리로 조금 민다.
+      // 아주 가까운 곳들(소라·마하네단·소렉 골짜기)은 번호가 겹치지 않게, 뒤의 것을 이미 놓인 번호들의 둘레에서 가장 가까운 빈 자리로 민다.
       const box = (cx = x, cy = y) => [cx - s.w / 2 - 1, cy - 10, cx + s.w / 2 + 1, cy + 10];
-      const free = (cx, cy) => cx >= half && cx <= W - half && cy >= 9 + edge && cy <= H - 9 - edge && !marks.some(m => hit(m, box(cx, cy)));
-      const o = marks.find(m => hit(m, box()));
-      if (o) {
-        const r = o[2] + s.w / 2 + 2, l = o[0] - s.w / 2 - 2, d = o[3] + 11, u = o[1] - 11;
-        [x, y] = [[r, y], [l, y], [x, d], [x, u], [r, d], [l, d], [r, u], [l, u]].find(([cx, cy]) => free(cx, cy)) || [x, y];
-      }
+      if (marks.some(m => hit(m, box()))) {
+        const free = ([cx, cy]) => cx >= half && cx <= W - half && cy >= 9 + edge && cy <= H - 9 - edge && !marks.some(m => hit(m, box(cx, cy)));
+        // 지난번에 민 쪽을 조금 더 좋게 쳐서, 지도가 움직이는 동안 이쪽저쪽으로 튀지 않게 한다.
+        const [ox, oy] = s.off || [0, 0], cost = ([cx, cy]) => Math.hypot(cx - x, cy - y) + .5 * Math.hypot(cx - x - ox, cy - y - oy);
+        const spot = marks.flatMap(o => {
+          const r = o[2] + s.w / 2 + 2, l = o[0] - s.w / 2 - 2, d = o[3] + 11, u = o[1] - 11;
+          return [[r, y], [l, y], [x, d], [x, u], [r, d], [l, d], [r, u], [l, u]];
+        }).filter(free).sort((p, q) => cost(p) - cost(q))[0];
+        s.off = spot ? [spot[0] - x, spot[1] - y] : null;
+        [x, y] = spot || [x, y];
+      } else s.off = null;
       pts[k] = [x, y];
       marks.push(box());
       s.mark.style.transform = `translate(${r1(x - s.w / 2)}px, ${r1(y - 9)}px)`;
@@ -174,11 +226,15 @@ export function attach(app, lab, J) {
     for (const k of order) {
       const s = view.stops[k];
       if (!s.on) continue;
-      const [x, y] = pts[k], h = 16, gap = s.w / 2 + 4;
-      const cands = [[x + gap, y - h / 2], [x - gap - s.lw, y - h / 2], [x - s.lw / 2, y + 12], [x - s.lw / 2, y - 12 - h]]
+      // 오른쪽 → 왼쪽 → 아래 → 위 → 아래·위에서 한쪽으로 맞춘 자리(지도 가장자리나 다른 번호를 피할 때).
+      const [x, y] = pts[k], h = 16, gap = s.w / 2 + 4, down = y + 12, up = y - 12 - h, L = x - s.w / 2, R = x + s.w / 2 - s.lw;
+      const cands = [[x + gap, y - h / 2], [x - gap - s.lw, y - h / 2], [x - s.lw / 2, down], [x - s.lw / 2, up], [R, down], [L, down], [R, up], [L, up]]
         .map(([l, t]) => [l, t, l + s.lw, t + h]);
       const inside = b => b[0] >= 2 && b[1] >= 2 && b[2] <= W - 2 && b[3] <= H - 2;
-      const pick = cands.find(b => inside(b) && !boxes.some(o => hit(o, b))) || (k === curStop ? cands.find(inside) : null);
+      s.side = keep(s.side, cands, b => inside(b) && !boxes.some(o => hit(o, b)));
+      // 빈 자리가 없어도 지금 장면의 이름표는 남긴다. 다른 번호를 가장 적게 가리는 자리에 둔다.
+      const cover = b => boxes.reduce((a, o) => a + (hit(o, b) ? (Math.min(o[2], b[2]) - Math.max(o[0], b[0])) * (Math.min(o[3], b[3]) - Math.max(o[1], b[1])) : 0), 0);
+      const pick = cands[s.side] || (k === curStop ? cands.filter(inside).sort((p, q) => cover(p) - cover(q))[0] : null);
       s.label.style.display = pick ? '' : 'none';
       if (!pick) continue;
       boxes.push(pick);
@@ -188,7 +244,7 @@ export function attach(app, lab, J) {
   }
 
   // --- 카메라: 장면이 바뀌면 앞 장면·지금 장면·다음 장면이 함께 보이게 옮긴다 ---
-  // 지형 지도는 app.terrain.map 의 flyTo 로 지형 위를 지나가고, 간단 지도는 app.state.view 를 조금씩 바꿔 다시 그린다.
+  // 지형 지도는 app.terrain.map 의 flyTo 로 지형 위를 지나가고(기울기와 방향은 그대로 둔다), 간단 지도는 app.state.view 를 조금씩 바꿔 다시 그린다.
   // prefers-reduced-motion 이면 둘 다 바로 옮긴다.
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const chapterKey = () => `${app.state.book}.${app.state.ch}`;
@@ -215,7 +271,8 @@ export function attach(app, lab, J) {
     if (!view) return;
     if (app.terrainActive()) {
       const m = app.terrain.map;
-      cam.from = { terrain: true, chapter: chapterKey(), center: m.getCenter(), zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() };
+      cam.from = { terrain: true, chapter: chapterKey(), box: m.getContainer().parentElement,
+        center: m.getCenter(), zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() };
     } else if (app.state.render) {
       const r = app.state.render, o = r.project(30, 30), e = r.project(31, 31), ax = e[0] - o[0], ay = e[1] - o[1];
       cam.from = { chapter: chapterKey(), view: { ...app.state.view }, W: r.W, H: r.H,
@@ -228,24 +285,34 @@ export function attach(app, lab, J) {
     if (!a || !view || !app.state.open) return;
     const pts = around(a);
     if (!pts.length) return;
-    if (!app.terrainActive()) moveSimple(pts, from, instant);
-    else if (TERRAIN_FLIGHT) flyTerrain(pts, from, instant);
+    if (app.terrainActive()) flyTerrain(pts, from, instant); else moveSimple(pts, from, instant);
   }
 
   function flyTerrain(pts, from, instant) {
-    const m = app.terrain.map, w = host.clientWidth, h = host.clientHeight;
+    const m = app.terrain.map, here = m.getContainer().parentElement;
     m.stop();
-    const kept = from?.terrain ? from : { pitch: m.getPitch(), bearing: m.getBearing() };
-    if (from?.terrain && from.chapter !== chapterKey()) m.jumpTo({ center: from.center, zoom: from.zoom, pitch: from.pitch, bearing: from.bearing });
+    // 장이 바뀌면서 기본 코드가 되돌린 시점을 떠나기 전 것으로 돌려놓는다. 큰 지도가 닫히는 등 지도의 자리가 바뀌었으면 그대로 둔다.
+    if (from?.terrain && from.box === here && from.chapter !== chapterKey()) {
+      m.jumpTo({ center: from.center, zoom: from.zoom, pitch: from.pitch, bearing: from.bearing });
+    }
+    const now = cameraOf(m), { w, h, pitch, bearing } = now;
+    const pad = { top: Math.min(56, h * .2), bottom: Math.min(72, h * .25), left: Math.min(64, w * .16), right: Math.min(64, w * .16) };
     const lons = pts.map(p => p.lon), lats = pts.map(p => p.lat);
-    const to = m.cameraForBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], {
-      padding: { top: Math.min(56, h * .2), bottom: Math.min(72, h * .25), left: Math.min(64, w * .16), right: Math.min(64, w * .16) },
-      maxZoom: 9.6, bearing: kept.bearing });
+    const to = m.cameraForBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: pad, maxZoom: 9.6, bearing });
     if (!to) return;
-    const c = m.project(to.center), far = Math.hypot(c.x - w / 2, c.y - h / 2), dz = Math.abs(to.zoom - m.getZoom());
-    const next = { center: to.center, zoom: to.zoom, pitch: kept.pitch, bearing: kept.bearing };
-    if (instant || reduced()) m.jumpTo(next);
-    else if (far > 2 || dz > .02) m.flyTo({ ...next, duration: Math.max(700, Math.min(2600, 500 + far * 1.1 + dz * 350)) });
+    const center = [to.center.lng, to.center.lat];
+    let zoom = to.zoom;
+    // cameraForBounds 는 기울기를 셈하지 않는다. 기울여서 가까운 쪽의 곳이 화면 밖으로 밀리면 조금씩 물러난다.
+    const seen = z => pts.every(p => {
+      const g = groundPoint(p.lon, p.lat, { ...now, lon: center[0], lat: center[1], zoom: z });
+      return g.depth > FRONT && g.x >= pad.left / 2 && g.x <= w - pad.left / 2 && g.y >= pad.top / 2 && g.y <= h - pad.bottom / 2;
+    });
+    while (pitch > 1 && zoom > m.getMinZoom() && !seen(zoom)) zoom -= .1;
+    const next = { center, zoom: Math.max(m.getMinZoom(), zoom), pitch, bearing };
+    if (instant || reduced()) { m.jumpTo(next); return; }
+    const [ax, ay] = mercator(now.lon, now.lat), [bx, by] = mercator(...center);
+    const far = Math.hypot(bx - ax, by - ay) * 512 * 2 ** Math.min(now.zoom, next.zoom), dz = Math.abs(next.zoom - now.zoom);
+    if (far > 2 || dz > .02) m.flyTo({ ...next, duration: Math.max(700, Math.min(2600, 500 + far * 1.1 + dz * 350)) });
   }
 
   function moveSimple(pts, from, instant) {
@@ -305,7 +372,8 @@ export function attach(app, lab, J) {
 
   J.hooks = {
     start: safe(start), end: safe(end), render: schedule, leave: safe(leave),
-    arrive: safe(() => { schedule(); const from = cam.from; cam.from = null; frame(from, false); }),
+    // 도착 알림을 듣는 다른 실험 기능(?lab=stage 는 장이 바뀌면 큰 지도를 닫는다)이 모두 끝난 뒤에 움직인다. 화면은 그 사이에 그려지지 않는다.
+    arrive: safe(() => { schedule(); const from = cam.from; cam.from = null; queueMicrotask(safe(() => frame(from, false))); }),
     note: s => s.map === 'none' ? J.WHY[s.why] || J.WHY.uncertain : s.map === 'area' ? AREA_NOTE : '',
   };
   lab.on('terrain', safe(() => { if (view) { bind(); schedule(); if (app.terrainActive()) frame(null, true); } }));
