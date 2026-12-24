@@ -18,7 +18,7 @@
 | 7 | 다른 실험 기능을 위한 진입점(시점 유지, 덧그리기) — 여정 트랙(A2)의 요청 | 완료 |
 | 8 | 광역 장면의 구 표시 시험 | 완료 (채택하지 않음) |
 | 9 | 기존 지형 검사의 실패 한 건 | 완료 (검사를 고침) |
-| 10 | 무대의 출처 표기 보완 | 남음 |
+| 10 | 무대의 출처 표기 보완 | 완료 |
 | 11 | 최종 정리 | 남음 |
 
 ## 시연
@@ -140,6 +140,14 @@
 - 확인: 본문 요청만 150ms 늦추면 고치기 전 검사는 4건이 떨어지고(50/54, 데스크톱과 모바일의 Ps.23·Gen.1), 고친 검사는 54/54로 통과한다.
 - 고침: 지도의 장 이름과 함께 본문이 도착했는지도 기다린다(`arrive()`). 확인하는 내용은 그대로다. 남의 담당 파일이라 여기와 커밋 메시지에 이유를 남긴다.
 - 고친 뒤 `node spikes/11-reading-context/verify/run.mjs --terrain`이 끝까지 통과했다: comparison 44/44, browser 33/33, context-browser 54/54, 무대(`lab.terrain.mjs`) 25/25.
+
+### 구간 10 — 무대 안의 출처 표기
+
+무대 왼쪽 아래의 "지형 © Mapterhorn · 해안선·강·호수 Natural Earth" 옆에 **"원천별 출처"**를 접어 두었다(`stage-sources.jpg`, `stage-sources-mobile.jpg`).
+
+- 펴면 지도 위에 뜬다. 조작부의 높이는 바뀌지 않고, 지도를 가리는 동안에도 "닫기"와 조작 버튼을 누를 수 있다. Esc는 출처 창부터 닫고, 한 번 더 누르면 무대를 닫는다.
+- 내용은 아래 조사에서 빠져 있다고 본 것을 모두 채웠다: Copernicus의 가공 고지("Produced using …")와 면책 문장(번역), 키프로스 토지측량국, Regione Siciliana, Regione Autonoma della Sardegna, IGN(코르시카), CC BY 4.0 링크, 가공했다는 사실.
+- 원천의 이름과 라이선스는 Mapterhorn의 공개 목록(`attribution.json`, 2026-12-24)과 맞춰 보았다.
 
 ## 다른 실험 기능을 위한 진입점
 
@@ -283,10 +291,24 @@ Copernicus 라이선스 6조의 요구는 이렇다. (a) 일반에 전달할 때
 3. Copernicus 고지가 (a) 형태다. 우리는 음영과 3D로 가공해 보여 주므로 (b) "produced using …" 형태가 더 맞다.
 4. "높이 배율 1배"라는 문구는 무대에서 2배·3배를 고르면 틀린 말이 된다. 무대는 자기 표기를 따로 낸다(구간 2).
 
-보완안(공용 파일 `web/index.html`의 문구이므로 이 Track에서는 고치지 않았다. LEAD가 반영 여부를 정한다):
+무대 안에는 구간 10에서 반영했다. 패널의 `web/index.html`은 공용 파일이라 고치지 않았다. 아래가 LEAD가 바꿀 두 줄이다(142·143번째 줄, `#terrain-note` 안).
 
-> Copernicus DEM: produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Copernicus 프로그램을 맡은 기관들은 이 자료의 어떤 사용에 대해서도 책임을 지지 않습니다.
-> ASTER GDEM courtesy of METI and NASA(4cast LTD 가공). TINITALY © INGV, 키프로스 토지측량국(Cyprus DTM 2019), Regione Siciliana, Regione Autonoma della Sardegna: CC BY 4.0. IGN(RGE ALTI·LiDAR HD, 코르시카): Licence Ouverte 2.0.
+바꿀 줄:
+
+```html
+        <p>Copernicus DEM © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA. All rights reserved. Accessed via OpenTopography and AWS Open Data.</p>
+        <p>ASTER GDEM courtesy of METI and NASA, processed by 4cast LTD using VTbuilder. TINITALY © INGV, CC BY 4.0. 해안선·강·호수: Natural Earth (Public Domain).</p>
+```
+
+바꾼 뒤의 줄:
+
+```html
+        <p>Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Accessed via OpenTopography and AWS Open Data. 법이나 위임에 따라 Copernicus 프로그램을 맡은 기관들은 Copernicus WorldDEM-30의 어떤 사용에 대해서도 책임을 지지 않습니다.</p>
+        <p>ASTER GDEM courtesy of METI and NASA, processed by 4cast LTD using VTbuilder. TINITALY 1.1 © INGV, © Regione Siciliana, © Regione Autonoma della Sardegna, Cyprus DTM 2019 © 키프로스 토지측량국: <a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. RGE ALTI®·LiDAR HD © IGN(코르시카), Licence Ouverte 2.0. 높이 자료는 음영과 3D로 가공했습니다. 해안선·강·호수: Natural Earth (Public Domain).</p>
+```
+
+"높이 배율 1배"가 든 140번째 줄은 그대로 둔다. 패널 지도에는 맞는 말이고, 무대는 과장한 배율을 자기 머리글에 따로 밝힌다.
+바꾼 뒤의 문구를 390px 폭의 패널에 넣어 보았고 가로로 넘치지 않았다. `spikes/*/verify`의 검사 가운데 이 문구에 기대는 것은 없다.
 
 원천 목록은 Mapterhorn이 타일을 갱신할 때 바뀔 수 있다. 그래서 이름 나열은 보조이고, 목록 페이지 링크가 기준이다.
 

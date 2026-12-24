@@ -51,7 +51,20 @@ export async function init(app, lab) {
       </div>
     </div>
     <footer class="stage-foot">
-      <p class="stage-attr">지형 © <a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener noreferrer">Mapterhorn</a> · 해안선·강·호수 Natural Earth</p>
+      <div class="stage-attr">
+        <span>지형 © <a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener noreferrer">Mapterhorn</a> · 해안선·강·호수 Natural Earth</span>
+        <details id="stage-src" class="stage-src">
+          <summary>원천별 출처</summary>
+          <div class="stage-src-body">
+            <p>아래 높이 자료를 음영·색·3D로 가공해 보여 줍니다. 전체 목록은 <a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener noreferrer">Mapterhorn 원천별 출처·라이선스</a>에 있습니다.</p>
+            <p><span lang="en">Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Accessed via OpenTopography and AWS Open Data.</span> 법이나 위임에 따라 Copernicus 프로그램을 맡은 기관들은 Copernicus WorldDEM-30의 어떤 사용에 대해서도 책임을 지지 않습니다.</p>
+            <p>이스라엘: <span lang="en">ASTER GDEM courtesy of METI and NASA, processed by 4cast LTD using VTbuilder.</span></p>
+            <p>이탈리아: TINITALY 1.1 © INGV · © Regione Siciliana · © Regione Autonoma della Sardegna. 키프로스: Cyprus DTM 2019 © 키프로스 토지측량국. 모두 <a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
+            <p>코르시카: RGE ALTI®·LiDAR HD © IGN, Licence Ouverte 2.0.</p>
+            <p>해안선·강·호수: Natural Earth (Public Domain).</p>
+          </div>
+        </details>
+      </div>
       <div class="stage-ctl" role="group" aria-label="큰 지도 조작">
         <div class="stage-seg" role="group" aria-label="높이 과장">
           <span class="stage-seg-t" aria-hidden="true">높이</span>
@@ -77,6 +90,7 @@ export async function init(app, lab) {
   // 무대의 보기. 다시 열어도 고른 값을 유지한다(새로 고치면 처음 값).
   const choice = { exaggeration: 2, relief: 'bold', tint: true, sky: true, mask: true };
   const isOpen = () => !!saved;
+  const sources = part('stage-src');
   const live = () => (saved && app.terrain === saved.terrain && app.terrainActive() ? saved.terrain : null);
 
   function sync() {
@@ -150,6 +164,7 @@ export async function init(app, lab) {
     if (!s) return false;
     const t = live();
     saved = null;
+    sources.open = false;
     if (t) { t.map.off('moveend', sync); t.map.stop(); t.setLook?.(PANEL_LOOK); }
     s.mark.replaceWith(node);
     if (dialog.open) dialog.close();
@@ -164,6 +179,13 @@ export async function init(app, lab) {
       .find(el => el?.isConnected && el.getClientRects?.().length && !el.closest('[inert]'));
     back?.focus({ preventScroll: true });
     return true;
+  }
+
+  // Esc는 맨 위에 열린 것부터 닫는다. 출처 창이 열려 있으면 그것만, 아니면 무대를 닫는다.
+  function dismiss() {
+    if (!sources.open) { close(); return; }
+    sources.open = false;
+    sources.querySelector('summary').focus();
   }
 
   opener.addEventListener('click', () => open());
@@ -195,14 +217,14 @@ export async function init(app, lab) {
     e.stopPropagation(); e.preventDefault();                  // 지명 선택이 방문 기록을 늘리지 않게 가로챈다
     route(label.dataset.place);
   }, true);
-  // Esc는 무대만 닫는다. 뒤에 있는 패널·성경 찾기 단축키로 새지 않게 한다.
+  // Esc는 무대(또는 그 안의 출처 창)만 닫는다. 뒤에 있는 패널·성경 찾기 단축키로 새지 않게 한다.
   document.addEventListener('keydown', e => {
     if (!saved) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dismiss(); }
     else if (!dialog.contains(e.target)) e.stopPropagation();
   }, true);
   dialog.addEventListener('keydown', e => e.stopPropagation());
-  dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  dialog.addEventListener('cancel', e => { e.preventDefault(); dismiss(); });
   dialog.addEventListener('close', () => { if (saved) close(); });
   lab.on('apply', detail => {
     if (!saved || selfNav) return;

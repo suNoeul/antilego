@@ -80,6 +80,11 @@ try {
     await load(chapter, { theme: 'dark' }); await openStage(); await shot(`stage-${name}-dark`);
   }
   if (want('stage-acts27-78')) { await load('Acts.27'); await openStage(); await js('__antilego.terrain.map.jumpTo({ pitch: 78 })'); await settle(); await sleep(200); await shot('stage-acts27-78'); }
+  // 원천별 출처를 편 화면.
+  for (const [name, size] of [['stage-sources', {}], ['stage-sources-mobile', { width: 390, height: 844 }]]) {
+    if (!want(name) || only === 'stage-sources-mobile' && !size.width) continue;
+    await load('Acts.27', size); await openStage(); await js('document.getElementById("stage-src").open = true'); await sleep(200); await shot(name);
+  }
   // 5) 모바일 폭(390×844).
   for (const [name, chapter] of [['luke10', 'Luke.10'], ['judg13', 'Judg.13'], ['acts27', 'Acts.27']]) {
     if (!want(`stage-${name}-mobile`)) continue;
