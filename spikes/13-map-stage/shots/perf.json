@@ -1,0 +1,54 @@
+[
+ {
+  "scene": "Judg.13",
+  "width": 1280,
+  "ms": 2407,
+  "requests": 42,
+  "panelRequests": 7
+ },
+ {
+  "scene": "Josh.10",
+  "width": 1280,
+  "ms": 2551,
+  "requests": 43,
+  "panelRequests": 14
+ },
+ {
+  "scene": "Acts.27",
+  "width": 1280,
+  "ms": 2340,
+  "requests": 32,
+  "panelRequests": 4
+ },
+ {
+  "scene": "Luke.10",
+  "width": 1280,
+  "ms": 3028,
+  "requests": 47,
+  "panelRequests": 6
+ },
+ {
+  "scene": "Luke.10",
+  "width": 390,
+  "ms": 2590,
+  "requests": 27,
+  "panelRequests": 6,
+  "frameMs": 16.3
+ },
+ {
+  "scene": "Judg.13",
+  "width": 390,
+  "ms": 1989,
+  "requests": 18,
+  "panelRequests": 7,
+  "frameMs": 16.3
+ },
+ {
+  "scene": "Acts.27",
+  "width": 390,
+  "ms": 723,
+  "requests": 19,
+  "panelRequests": 4,
+  "frameMs": 16.4
+ }
+]
