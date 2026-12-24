@@ -81,6 +81,21 @@ try {
     check(h[1] > 50 && Math.abs(h[3] / h[1] - 3) < .05, `높이 3배에서 지형 높이가 3배 (${Math.round(h[1])}m → ${Math.round(h[3])}m)`);
     check(await js(`const on = x => document.querySelector('#stage [data-x="' + x + '"]').getAttribute('aria-pressed');
       return document.getElementById('stage-note').textContent.includes('높이 3배 과장') && on(3) === 'true' && on(1) === 'false' && on(2) === 'false'`), '고른 배율이 표기와 버튼에 반영');
+    // 고도 색과 짙은 음영: 무대에서만 켜고, 닫으면 패널 지도는 예전 그대로다.
+    const layerState = () => js(`const m = __antilego.terrain.map, ids = m.getStyle().layers.map(l => l.id);
+      return { tint: ids.indexOf('tint') >= 0 && ids.indexOf('tint') === ids.indexOf('relief') - 1, source: !!m.getSource('tint'),
+        shade: m.getPaintProperty('relief', 'hillshade-exaggeration'), legend: !document.getElementById('stage-legend').hidden,
+        pressed: document.getElementById('stage-tint').getAttribute('aria-pressed'), loaded: m.loaded() }`);
+    let look = await layerState();
+    check(look.tint && look.source && look.legend && look.pressed === 'true', '무대는 고도 색을 켜고 범례를 보임');
+    check(look.shade === .8, '무대는 짙은 음영을 씀');
+    check(look.loaded, '색 레이어를 더한 뒤에도 지도가 다 그려짐(멈춘 타일 없음)');
+    await clickSel(c, '#stage-tint'); await settle();
+    look = await layerState();
+    check(!look.tint && !look.source && !look.legend && look.pressed === 'false', '고도 색을 끄면 레이어와 범례가 사라짐');
+    await clickSel(c, '#stage-tint'); await settle();
+    look = await layerState();
+    check(look.tint && look.legend && look.loaded, '고도 색을 다시 켬');
     // 무대에서 다른 지명을 골라도 방문 기록이 늘지 않는다.
     await js('[...document.querySelectorAll("#stage .terrain-label[data-place]")].find(e => e.getAttribute("aria-pressed") === "false" && getComputedStyle(e).visibility !== "hidden").click()');
     await sleep(150);
@@ -92,6 +107,9 @@ try {
     check(!s.open && s.home, 'Esc로 무대가 닫히고 지도가 패널의 제자리로 돌아옴');
     check(await js('return __antilego.state.open && !__antilego.pick.open'), 'Esc가 무대만 닫고 패널은 그대로');
     check(await js('return __antilego.terrain.look.exaggeration === 1 && __antilego.terrain.map.getTerrain().exaggeration === 1'), '닫으면 패널 지도는 높이 1배');
+    look = await layerState();
+    check(!look.tint && !look.source && look.shade === .4 && await js('return __antilego.terrain.look.relief === "calm" && __antilego.terrain.look.tint === false'),
+      '닫으면 패널 지도의 음영과 색이 예전 그대로');
     const after = await view();
     check(same(before, after), `읽던 자리 복귀: 스크롤·선택·지도 시점·방문 기록 (${JSON.stringify(after.cam.map(v => +v.toFixed(4)))}, y=${after.y})`);
     if (!same(before, after)) console.log(JSON.stringify({ before, after }));

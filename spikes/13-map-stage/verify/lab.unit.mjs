@@ -1,6 +1,6 @@
 // 지도 무대: 브라우저 없이 도는 검사. terrain.js의 '보기' 선택 사항이 기본 동작을 바꾸지 않는지 본다.
 import assert from 'node:assert/strict';
-import { terrainStyle, DEFAULT_LOOK, lookOf, MAX_PITCH } from '../../../web/terrain.js';
+import { terrainStyle, DEFAULT_LOOK, lookOf, MAX_PITCH, TINT_STOPS } from '../../../web/terrain.js';
 let count = 0;
 const check = (v, message) => { assert.ok(v, message); count++; };
 const colors = { sea: '#cfe3e6', land: '#f6f1e7', coast: '#a08461', river: '#7fa7c9', shadow: '#777c60',
@@ -18,4 +18,26 @@ for (const x of [1, 2, 3]) {
 }
 for (const bad of [0, 4, 2.5, -1, '많이', null, undefined, NaN]) check(lookOf({ exaggeration: bad }).exaggeration === 1, `잘못된 배율(${bad})은 1배`);
 check(lookOf({ exaggeration: '3' }).exaggeration === 3, '문자열 배율 허용');
+// 기본 보기는 Spike 10의 패널 지도 그대로다: 색 레이어 없음, 음영 세기 .4, 팔레트의 그림자 색.
+const plain = JSON.parse(base), relief = plain.layers.find(l => l.id === 'relief');
+check(plain.layers.map(l => l.id).join() === 'sea,land,relief,regions,region-lines,coast,lakes,lake-edge,rivers', '기본 보기의 레이어 순서 그대로');
+check(Object.keys(plain.sources).join() === 'elevation,relief,land,lakes,rivers,regions', '기본 보기의 소스 그대로');
+check(relief.paint['hillshade-exaggeration'] === .4 && relief.paint['hillshade-shadow-color'] === colors.shadow
+  && relief.paint['hillshade-highlight-color'] === colors.highlight && relief.paint['hillshade-illumination-direction'] === 315, '기본 음영 값 그대로');
+check(DEFAULT_LOOK.relief === 'calm' && DEFAULT_LOOK.tint === false, '기본 보기는 차분한 음영, 고도 색 없음');
+// 음영 다시 맞추기와 고도 색.
+const bold = terrainStyle(layers, colors, [], { relief: 'bold' }).layers.find(l => l.id === 'relief').paint;
+check(bold['hillshade-exaggeration'] === .8 && bold['hillshade-shadow-color'] !== colors.shadow && bold['hillshade-illumination-anchor'] === 'map', '짙은 음영은 세기와 그림자 색만 바꿈');
+const tinted = terrainStyle(layers, colors, [], { tint: true }), order = tinted.layers.map(l => l.id);
+const tint = tinted.layers.find(l => l.id === 'tint'), ramp = tint.paint['color-relief-color'];
+check(order.indexOf('tint') === order.indexOf('relief') - 1 && order.indexOf('tint') > order.indexOf('land'), '고도 색은 땅 위, 음영 아래');
+check(tint.type === 'color-relief' && tint.source === 'tint' && tinted.sources.tint.type === 'raster-dem' && tinted.sources.tint.encoding === 'terrarium', '고도 색은 전용 DEM 소스를 씀');
+check(ramp[0] === 'interpolate' && JSON.stringify(ramp[2]) === '["elevation"]', '고도 색은 높이에 따른 보간');
+const stops = ramp.slice(3).filter((_, i) => i % 2 === 0), tones = ramp.slice(3).filter((_, i) => i % 2 === 1);
+check(stops.every((m, i) => i === 0 || m > stops[i - 1]), '고도 눈금이 오름차순');
+check(/,0\)$/.test(tones[stops.indexOf(0)]) && stops[0] <= -400 && stops.at(-1) >= 3000, '해수면(0m)은 투명하고 사해 깊이부터 높은 산까지 다룸');
+check(tones.filter(t => t.startsWith('#')).every(t => /^#[0-9a-f]{6}$/.test(t)), '눈금 색 형식');
+const darkRamp = terrainStyle(layers, { ...colors, dark: true }, [], { tint: true }).layers.find(l => l.id === 'tint').paint['color-relief-color'];
+check(JSON.stringify(darkRamp) !== JSON.stringify(ramp) && TINT_STOPS.dark.length === TINT_STOPS.light.length, '다크 테마는 다른 색 눈금');
+check(lookOf({ tint: 'yes' }).tint === false && lookOf({ relief: 'x' }).relief === 'calm', '잘못된 보기 값은 기본으로');
 console.log(`Map stage unit: ${count} PASS`);

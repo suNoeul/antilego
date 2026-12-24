@@ -10,6 +10,9 @@
 - **구간 2 (커밋됨)**: 높이 과장 1·2·3배. `web/terrain.js`에 `DEFAULT_LOOK`, `lookOf()`, `terrainStyle(…, look)`, `TerrainMap.look`, `setLook(patch)`를 더했다(기본 동작 그대로).
   무대는 2배로 시작하고 닫으면 패널 지도를 1배로 되돌린다. 검사 `lab.unit.mjs`(19건), `lab.terrain.mjs`(12건, 실제 타일), `lab.browser.mjs`(39건).
   MapLibre 확인: `setTerrain`을 null 없이 다시 부르면 DEM을 다시 받지 않는다. `queryTerrainElevation()`은 배율이 곱해진 절대 높이를 준다.
+- **구간 3 (커밋됨)**: 짙은 음영(`relief: 'bold'`)과 고도 색(`tint: true`, `color-relief`, 전용 DEM 소스 `tint`, `TINT_STOPS` 라이트·다크, `tintStops()`), 무대의 "고도 색" 버튼과 범례.
+  검사 `lab.unit.mjs` 32건, `lab.browser.mjs` 45건, `lab.terrain.mjs` 16건.
+  **함정**: 이미 타일을 받은 raster-dem 소스에 `addLayer`·`setLayoutProperty`를 하면 MapLibre가 그 소스를 다시 읽고 타일이 `reloading`에 머문다(`map.loaded()`가 끝내 false). 그래서 색 레이어는 켤 때 새 소스를 만든다.
 - **Mapterhorn 조사 (끝남)**: RESULT.md의 "조사" 절에 모두 적었다. 다시 조사할 필요 없다.
 - **기준선**: 손대기 전 기본 검사는 3,258건 통과(exit 0). `--terrain`은 comparison 44/44, browser 33/33, context-browser 53/54로 **원래부터 1건 실패**한다
   ("mobile: Ps.23 시대 불특정이면 생략"). 남의 파일이라 고치지 않는다. 최종 보고에 적는다.
@@ -27,20 +30,8 @@
 
 ## 남은 일 (이 순서로, 구간마다 전체 검사 뒤 커밋)
 
-### 구간 3 — 음영 다시 맞추기, 고도 색
-- `terrain.js`의 보기(look)에 항목을 더하는 방식으로 잇는다: `DEFAULT_LOOK`에 `relief: 'calm'`, `tint: false`를 더하고 `lookOf()`에서 값을 다듬고, `setLook()`에서 바뀐 항목만 지도에 반영한다.
-  `theme()`는 `terrainStyle(…, this.look)`의 페인트를 다시 입히므로, 색 레이어를 넣으면 `theme()`도 그 레이어를 다뤄야 한다.
-  `lab.unit.mjs`의 "기본 보기는 인자를 주지 않은 스타일과 같음" 검사가 기본 동작을 지켜 준다.
-- 음영: 탐색에서 좋았던 값은 `hillshade-exaggeration .8`, 그림자 `#4e5440`, 하이라이트 `#ffffff`(라이트). 지금 값(.4, `#777c60`)은 기울여도 평면과 구분이 안 된다.
-  방향 315, anchor `map`은 그대로 둔다. `hillshade-method`의 `igor`는 standard와 비슷했고 `multidirectional`은 선명하지만 어수선했다. 다크 테마 값은 아직 안 맞췄다.
-- 고도 색: MapLibre 5.20에 `color-relief` 레이어가 있다(`color-relief-color`가 `["elevation"]` 보간, `color-relief-opacity`). `relief` 소스를 쓰고 `relief`(hillshade) 레이어 **앞**에 넣는다.
-  **0m에서 투명**해야 바다가 비친다(지중해가 정확히 0). 탐색한 라이트 램프(불투명도 .7):
-  `-430 #7f9c98, -200 #a3b9ae, -20 #c6d3c2, 0 rgba(214,222,196,0), 1 #d6dec4, 200 #e1e3c9, 500 #ede5c8, 900 #e6d2ab, 1500 #d6ba92, 2500 #c4a688, 3500 #e9e4dc`.
-  고칠 점: 해수면 아래 색이 물색과 비슷하다(회녹색 쪽으로 옮길 것). 좁은 장면(사사기 13장, 200~400m)은 색 차이가 작다(0~1000m 구간을 더 잘게).
-  다크 테마 램프와 범례(같은 램프로 만든 CSS 그라디언트)가 필요하다.
-- 검사: 색 레이어가 켜지고 꺼지는지, 사해 근처 화면 픽셀이 켰을 때 달라지는지.
-
 ### 구간 4 — 하늘과 지평선, 더 큰 기울기
+- 보기(look)에 `sky: false`를 더하는 방식으로 잇는다(`DEFAULT_LOOK`, `lookOf`, `setLook`, `theme()`). 최대 기울기는 보기가 아니라 무대가 `map.setMaxPitch()`로 올리고 닫을 때 `MAX_PITCH`(55)로 되돌린다.
 - `map.setMaxPitch(78)`(85는 너무 눕고 하늘이 많다). 닫을 때 55로 되돌린다. 안개는 기울기 60° 이상에서만 보인다.
 - 탐색한 하늘(라이트): `sky-color #c9dbe4, horizon-color #f1ece0, fog-color #f3eee3, fog-ground-blend .55, horizon-fog-blend .7, sky-horizon-blend .8, atmosphere-blend 0`.
   `map.setSky(undefined)`로 끈다.
