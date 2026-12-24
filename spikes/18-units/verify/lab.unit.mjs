@@ -1,0 +1,95 @@
+// 단위 각주 검사(브라우저 없이, 원본 data/raw/ 없이). CI에서도 돈다.
+//   1) 수 읽기  2) 단위 앞뒤의 수량 찾기  3) 낱말 꼴과 오탐  4) 범위 표기
+import assert from 'node:assert/strict';
+import { parseSino, parseNative, readQuantity } from '../build/numbers.mjs';
+import { findNumbersEn, numberSet } from '../build/numbers-en.mjs';
+import { findForms } from '../build/survey.mjs';
+import { loadVersion } from '../build/bible.mjs';
+import { FORMS } from '../dict/forms.mjs';
+import { NOT_MARKED, QTY_REVIEWED } from '../dict/excluded.mjs';
+import { fmtRange, rangeOf, fmtQty, hourToClock } from '../../../web/lab/units/core.js';
+
+let checks = 0;
+const equal = (actual, expected, label) => { assert.deepEqual(actual, expected, label); checks++; };
+const krv = loadVersion('krv');
+const textOf = ref => krv.get(ref).text;
+
+// ── 1) 한글 수 읽기 ──
+for (const [src, n] of [['삼백', 300], ['일백 사십 사', 144], ['일만 이천', 12000], ['십 오', 15], ['이십오', 25], ['육백 륙십 륙', 666],
+  ['일천 칠백 칠십 오', 1775], ['십만', 100000], ['일백만', 1000000], ['일만 육천 칠백 오십', 16750], ['만', 10000], ['오', 5],
+  ['이 삼', null], ['십 백', null], ['만 만', null], ['삼백 사람', null], ['', null]]) equal(parseSino(src), n, `한자어 수 ${src}`);
+for (const [src, n] of [['한', 1], ['두', 2], ['세', 3], ['서', 3], ['네', 4], ['여섯', 6], ['아홉', 9], ['열', 10], ['열 두', 12], ['열다섯', 15],
+  ['스무', 20], ['스물 네', 24], ['마흔', 40], ['또한', null], ['한두', null]]) equal(parseNative(src), n, `우리말 수 ${src}`);
+
+// ── 2) 본문에서 수량 찾기: [절, 단위 낱말, 표시할 글자, 수량] ──
+for (const [ref, word, t, qty, opts] of [
+  ['Gen.6.15', '규빗', '삼백 규빗', 300], ['Exod.25.10', '규빗', '이 규빗 반', 2.5], ['Exod.25.10', '규빗', '일 규빗 반', 1.5],
+  ['1Kgs.7.31', '규빗', '한 규빗', 1], ['Rev.21.17', '규빗', '일백 사십 사 규빗', 144],
+  ['1Sam.17.4', '뼘', '한 뼘', 1], ['Exod.28.16', '뼘', '한뼘', 1], ['Ezek.40.13', '척', '이십 오척', 25], ['Ezek.43.17', '척', '반척', 0.5],
+  ['Matt.18.24', '달란트', '일만 달란트', 10000], ['1Kgs.10.14', '달란트', '육백 륙십 륙 금 달란트', 666], ['1Chr.22.14', '달란트', '일백만 달란트', 1000000],
+  ['Gen.24.22', '세겔중', '반 세겔중', 0.5], ['1Sam.9.8', '세겔', '한 세겔의 사분 일', 0.25], ['Neh.10.32', '세겔', '세겔의 삼분 일', 1 / 3], ['2Chr.3.9', '세겔', '오십 금 세겔', 50],
+  ['Exod.29.40', '에바', '에바 십분 일', 0.1], ['Num.28.20', '에바', '에바 십분지 삼', 0.3], ['Exod.16.36', '에바', '에바 십분의 일', 0.1],
+  ['Num.28.14', '힌', '반 힌', 0.5], ['Ezek.46.14', '힌', '힌 삼분지 일', 1 / 3], ['Hos.3.2', '호멜', '한 호멜 반', 1.5],
+  ['2Kgs.6.25', '갑', '사분 일 갑', 0.25], ['Matt.13.33', '말', '서말', 3], ['John.2.6', '통', '두 세 통', [2, 3]], ['Rev.6.6', '되', '한되', 1], ['Rev.6.6', '되', '석되', 3],
+  ['Matt.20.2', '데나리온', '한 데나리온', 1, { after: true }], ['Luke.10.35', '데나리온', '데나리온 둘', 2, { after: true }],
+  ['1Chr.29.7', '다릭', '다릭 일만', 10000, { after: true }], ['Luke.12.6', '앗사리온', '앗사리온 둘', 2, { after: true }],
+]) {
+  const text = textOf(ref), at = text.indexOf(t), s = at + t.indexOf(word);
+  assert.ok(at >= 0, `${ref}에 "${t}"이(가) 있다`);
+  const q = readQuantity(text, s, s + word.length, opts);
+  equal([text.slice(q.s, q.e), q.qty], [t, qty], `${ref} ${t}`);
+}
+// 수가 아닌 글자를 수로 읽지 않는다
+for (const [text, word, t, qty] of [['한 규빗 반드시', '규빗', '한 규빗', 1], ['규빗 반이요', '규빗', '규빗', null], ['또한 규빗', '규빗', '규빗', null],
+  ['몇 세겔 은에', '세겔', '세겔', null], ['공평한 에바와', '에바', '에바', null], ['한 에바 십분지 삼이요', '에바', '한 에바 십분지 삼', 0.3]]) {
+  const s = text.indexOf(word), q = readQuantity(text, s, s + word.length);
+  equal([text.slice(q.s, q.e), q.qty], [t, qty], text);
+}
+
+// ── 3) 영어 수 읽기(대조용) ──
+for (const [src, values] of [['five and twenty cubits', [25]], ['an hundred and forty and four cubits', [144]], ['a thousand thousand talents', [1000000]],
+  ['a thousand seven hundred and threescore and fifteen shekels', [1775]], ['1,775 shekels', [1775]], ['two-tenths of an ephah', [0.2]], ['the third part of an hin', [1 / 3]],
+  ['half a shekel', [0.5]], ['about the third hour', [3]], ['two cubits, and three', [2, 3]], ['twenty-nine talents', [29]]])
+  equal(findNumbersEn(src).map(x => x.value), values, `영어 수 ${src}`);
+equal(numberSet('two cubits and a half shall be the length').has(2.5), true, '단위를 건너 이어지는 반');
+
+// ── 4) 낱말 꼴: 이름이나 다른 낱말 속의 글자를 찾지 않는다 ──
+const found = findForms(krv);
+const hits = (id, ref) => found.filter(x => x.form.id === id && x.ref === ref).length;
+equal(new Set(FORMS.map(f => f.id)).size, FORMS.length, '꼴 이름이 겹치지 않는다');
+for (const [id, ref, word] of [['밧', '2Sam.11.3', '밧세바'], ['밧', '1Kgs.15.24', '여호사밧'], ['록', 'Luke.4.17', '기록'], ['힌', 'Gen.40.3', '갇힌'], ['힌', 'Josh.15.8', '힌놈'],
+  ['말', 'Matt.7.24', '이 말을'], ['말', 'Rev.6.2', '흰 말이'], ['길', 'Matt.7.14', '길이 협착'], ['근', 'John.14.1', '근심'], ['되', 'Isa.40.12', '되에 담아'], ['자', 'John.3.16', '믿는 자마다'],
+  ['석', 'Exod.28.17', '홍보석'], ['경', 'Matt.22.29', '성경'], ['간', 'Matt.20.12', '한 시간'], ['통', 'Matt.5.4', '애통'], ['므나', '2Kgs.15.14', '므나헴'], ['고르', 'Mark.7.11', '고르반'],
+  ['척', 'Ezek.42.15', '척량하는데'], ['척', 'Ezek.40.10', '한 척수'], ['장대', 'Ezek.40.3', '척량하는 장대'], ['오멜', 'Gen.14.1', '그돌라오멜'], ['갑', '1Sam.17.5', '어린갑'], ['리', 'Matt.5.39', '돌려'],
+  ['제 N시', 'Matt.8.13', '그 시로'], ['제 N시', 'Matt.20.12', '한 시간만']]) {
+  equal(textOf(ref).includes(word), true, `${ref}에 "${word}"이(가) 있다`);
+  equal(hits(id, ref), 0, `${ref}의 "${word}"을(를) ${id}(으)로 보지 않는다`);
+}
+// 이름과 글자가 같은 꼴은 후보로는 나오지만 원어 근거로 걸러야 하는 것들이다. strict 이거나 영어 근거를 요구한다.
+for (const [id, ref] of [['에바', 'Gen.25.4'], ['게라', 'Gen.46.21'], ['베가', '2Kgs.15.25'], ['세겔', '1Chr.8.31'], ['척', 'Ezek.48.35']]) {
+  equal(hits(id, ref) > 0, true, `${ref}의 "${id}"는 후보에 든다`);
+  const f = FORMS.find(x => x.id === id);
+  equal(!!(f.strict || f.kjv), true, `${id}는 원어 근거가 있어야 표시한다`);
+}
+// 한 절만 보는 규칙(only·fixed·allow·bare·except)이 가리키는 절과 순서가 본문과 맞는다
+for (const f of FORMS) {
+  for (const ref of f.only || []) equal(hits(f.id, ref) > 0, true, `${f.id} only ${ref}`);
+  for (const [ref, list] of Object.entries(f.fixed || {})) equal(hits(f.id, ref), list.length, `${f.id} fixed ${ref} 개수`);
+  for (const ref of [...Object.keys(f.allow || {}), ...(f.bare || []), ...(f.except || [])]) equal(hits(f.id, ref) > 0, true, `${f.id} ${ref}`);
+}
+for (const ref of Object.keys(NOT_MARKED)) equal(krv.has(ref), true, `표시하지 않는 절 ${ref}`);
+for (const key of Object.keys(QTY_REVIEWED)) { const [ref, t] = key.split('|'); equal(textOf(ref).includes(t), true, `수를 확인한 절 ${key}`); }
+
+// ── 5) 범위 계산과 표기 ──
+const cubit = { lo: 0.447, hi: 0.523 };
+equal(rangeOf(cubit, 2), [0.894, 1.046], '두 규빗');
+equal(rangeOf({ lo: 39, hi: 41 }, [2, 3]), [78, 123], '두 세 통');
+equal([rangeOf(cubit, 0), rangeOf(cubit, [3, 2]), rangeOf({}, 1), rangeOf(null, 1)], [null, null, null, null], '셈할 수 없으면 null');
+for (const [lo, hi, base, text, digits] of [[0.447, 0.523, 'm', '약 45~52cm'], [134.1, 156.9, 'm', '약 130~160m'], [185, 185, 'm', '약 185m', 3], [2220000, 2220000, 'm', '약 2,200km'],
+  [10.4, 14.5, 'g', '약 10~15g'], [31.1e6, 43.6e6, 'g', '약 31~44t'], [440000, 800000, 'L', '약 44만~80만L'], [22000, 40000, 'L', '약 22,000~40,000L'], [0.31, 0.56, 'L', '약 310~560mL'],
+  [0, 1, 'm', ''], [2, 1, 'm', ''], [1, 2, 'x', '']]) equal(fmtRange(lo, hi, base, digits), text, `범위 ${lo}~${hi}${base}`);
+for (const [q, text] of [[1, '1'], [12000, '12,000'], [2.5, '2.5'], [0.1, '10분의 1'], [1 / 3, '3분의 1'], [0.3, '10분의 3'], [[2, 3], '2~3'], [null, '']]) equal(fmtQty(q), text, `수량 ${q}`);
+for (const [n, night, text] of [[3, false, '오전 9시쯤'], [6, false, '낮 12시쯤'], [9, false, '오후 3시쯤'], [11, false, '오후 5시쯤'], [3, true, '밤 9시쯤'], [6, true, '자정쯤'], [0, false, ''], [13, false, '']])
+  equal(hourToClock(n, night), text, `제 ${n}시`);
+
+console.log(`Units unit: ${checks} checks PASS`);
