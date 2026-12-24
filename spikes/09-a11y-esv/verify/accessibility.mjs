@@ -25,6 +25,25 @@ async function until(expression) {
   }
   throw new Error('Timeout: ' + expression);
 }
+// 패널이 여닫히는 동안에는 지도 버튼의 자리가 움직여서 좌표로 누르는 클릭이 빗나갈 수 있다(느린 CI 러너에서 실제로 빗나갔다).
+// 버튼의 자리가 멈춘 뒤에 누르고, 패널이 열리지 않았으면 다시 누른다.
+async function openPanelByButton() {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let last = '';
+    for (let i = 0; i < 40; i++) {
+      const now = await js(`const r = document.getElementById('btn-map').getBoundingClientRect(); return r.left + ',' + r.top;`);
+      if (now === last) break;
+      last = now;
+      await sleep(50);
+    }
+    await clickSel(cdp, '#btn-map');
+    for (let i = 0; i < 20; i++) {
+      if (await js('return window.__antilego.state.open;')) return;
+      await sleep(50);
+    }
+  }
+  throw new Error('Timeout: open the panel with #btn-map');
+}
 const focus = selector => js(`document.querySelector(${JSON.stringify(selector)}).focus();`);
 const active = () => js(`return document.activeElement.dataset.n || document.activeElement.dataset.id || document.activeElement.id;`);
 const hash = () => js('return location.hash;');
@@ -157,7 +176,7 @@ try {
   ok('picker opener restored from outside', await active(), 'loc');
   await key(cdp, 'Escape');
   ok('map opener restored', await js('return document.activeElement.dataset.p;'), place);
-  await clickSel(cdp, '#btn-map'); await focus('#z-in'); await key(cdp, 'Escape');
+  await openPanelByButton(); await focus('#z-in'); await key(cdp, 'Escape');
   ok('map button opener restored', await active(), 'btn-map');
 
   // ESV: 사전 안내·실패 유지·명시적 복귀·성공 후 꼬리표 해제·늦은 응답 차단.
