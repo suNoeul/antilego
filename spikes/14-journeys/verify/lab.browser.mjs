@@ -24,6 +24,16 @@ const arrived = (j, n) => {
   return until(`__labJourney.J.active?.i === ${n} && !__labJourney.J.pending && __antilego.state.data?.book === "${book}"`
     + ` && __antilego.state.data?.chapter === ${ch} && document.querySelector(".journey-verse")?.dataset.v === "${v}"`, `${j.id} 장면 ${n + 1} 도착`);
 };
+const still = () => until('!__labJourney.J.cam.moving', '지도 이동 끝');
+// 표시가 지도 안쪽에 잘리지 않고 온전히 보이는가
+const markInside = place => js(`const m = document.querySelector('.journey-mark[data-place="${place}"]');
+  if (!m || getComputedStyle(m).display === "none") return false;
+  const r = m.getBoundingClientRect(), b = document.getElementById("map").getBoundingClientRect();
+  return r.left >= b.left + 3 && r.right <= b.right - 3 && r.top >= b.top + 3 && r.bottom <= b.bottom - 3`);
+// 다음 장면으로 넘기고, 도착한 바로 그 순간에 지도가 움직이는 중인지 돌려준다.
+const stepAndWatch = d => js(`__labJourney.step(${d}); return await new Promise(done => { const t0 = performance.now(); const tick = () => {
+  if (!__labJourney.J.pending) return done(__labJourney.J.cam.moving);
+  if (performance.now() - t0 > 9000) return done(null); requestAnimationFrame(tick); }; tick(); })`);
 const text = sel => js(`return document.querySelector(${JSON.stringify(sel)})?.textContent || ""`);
 const shown = sel => js(`const e = document.querySelector(${JSON.stringify(sel)}); return !!e && getComputedStyle(e).display !== "none" && !e.hidden && e.getClientRects().length > 0`);
 
@@ -67,7 +77,17 @@ try {
   check(await js(`const m = document.querySelector('.journey-mark[data-place="ac87d4c"]'), b = document.getElementById("map").getBoundingClientRect(), r = m.getBoundingClientRect();
     return m.textContent === "4" && r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom
       && document.querySelectorAll(".journey-leg.is-passed").length === 2 && document.querySelectorAll(".journey-mark.is-passed").length === 2`), '지도: 지금 장면 표시가 지도 안에 있고 지나온 선·표시가 구분됨');
+  await still();
+  check(await markInside('ac87d4c') && await markInside('ab3fd96') && await markInside('a339971'), '지도 이동: 앞 장면·지금 장면·다음 장면의 표시가 지도 안에 온전히 보임');
+  check(await js(`const b = document.getElementById("map").getBoundingClientRect();
+    return [...document.querySelectorAll(".journey-mark")].filter(m => getComputedStyle(m).display !== "none").every(m => { const r = m.getBoundingClientRect();
+      return r.left >= b.left + 3 && r.right <= b.right - 3 && r.top >= b.top + 3 && r.bottom <= b.bottom - 3; })`), '보이는 표시는 어느 것도 지도 가장자리에서 잘리지 않음');
+  check(await js(`const r = [...document.querySelectorAll(".journey-mark")].filter(m => getComputedStyle(m).display !== "none").map(m => m.getBoundingClientRect());
+    return r.length === 4 && r.every((a, i) => r.every((b, k) => i === k || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top))`), '가까이 몰린 표시끼리 겹치지 않음');
   await shot(c, 'journey-samson-light.png');
+  await js('document.getElementById("btn-theme").click()');
+  check(await js('return document.documentElement.dataset.theme === "dark"') && await markInside('ac87d4c'), '어두운 화면에서도 같은 표시');
+  await shot(c, 'journey-samson-dark.png'); await light();
   check(await js('return location.hash === "#Judg.14/ac87d4c" && document.activeElement?.classList.contains("journey-next")'), '키보드로 다음 장면, 초점 유지');
   check(await js(`const s = [...document.querySelectorAll(".journey-steps i")].map(i => i.className).join(",");
     return s === "is-passed,is-passed,is-passed,is-current,,,," && document.querySelectorAll(".journey-scene.is-passed").length === 3
@@ -130,6 +150,31 @@ try {
   }
   check(JSON.stringify(walks.krv) === JSON.stringify(walks.kjv) && JSON.stringify(walks.krv) === JSON.stringify(walks.bsb), '개역한글·KJV·BSB 이동 결과가 같음');
   await js('__antilego.setVersion("krv")'); await until('__antilego.curVer().id === "krv" && __antilego.state.data', 'krv 복귀');
+
+  // 4-2) 간단 지도의 이동: 장면마다 지금 표시가 지도 안에 온다. 지명 선택을 하지 않는 장면(살라미)과 장이 바뀌는 장면도 같다.
+  const paul = data('paul-1');
+  await js('__labJourney.start("paul-1", 0)'); await arrived(paul, 0); await still();
+  let outside = [], moved = 0;
+  for (let n = 1; n < paul.scenes.length; n++) {
+    const moving = await stepAndWatch(1); await arrived(paul, n);
+    if (moving) moved++;
+    await still();
+    if (!(await markInside(paul.scenes[n].place))) outside.push(n + 1);
+  }
+  check(outside.length === 0, `간단 지도: 1차 여행의 모든 장면에서 지금 표시가 지도 안 (밖: ${outside.join(',') || '없음'})`);
+  check(moved >= 10, `간단 지도: 장면 사이를 움직여서 옮김 (${moved}/13)`);
+  await js('__labJourney.open(2)'); await arrived(paul, 2); await still();
+  const before = await js('return JSON.stringify(__antilego.state.view)');
+  await js('__labJourney.step(1)'); await arrived(paul, 3);
+  await until(`__labJourney.J.cam.moving && JSON.stringify(__antilego.state.view) !== ${JSON.stringify(before)}`, '이동 중');
+  const held = await js('document.getElementById("map-wrap").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); return JSON.stringify(__antilego.state.view)');
+  await sleep(250);
+  check(await js('return !__labJourney.J.cam.moving') && held === await js('return JSON.stringify(__antilego.state.view)'), '지도를 직접 누르면 이동을 멈춤');
+  await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  const calm = [await stepAndWatch(1), await stepAndWatch(1)]; await arrived(paul, 5);
+  check(calm.every(m => m === false) && await markInside(paul.scenes[5].place), '움직임 줄이기: 이동 없이 바로 옮김');
+  await c.send('Emulation.setEmulatedMedia', { features: [] });
+  await js('__labJourney.finish(false)');
 
   // 5) 모바일 폭: 가로 넘침 없음, 조작부가 시트 안에 보임
   await metrics(c, { width: 390, height: 844, mobile: true });
